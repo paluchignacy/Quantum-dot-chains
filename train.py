@@ -14,6 +14,9 @@ Experiments (__init__, run_training), count_parameters, plot_loss.
 Przykład:
   python train.py --data data/N2/dataset.npz --encoder cnn_m --alpha 0.5 --epochs 60
 Wyniki w runs/<nazwa>/: config.json, history.csv, metrics.json, loss.png, recon.png, encoder.pt, predictions.npz
+
+Dopasowanie theta do mapy przez dekoder przy ocenie zapisanego enkodera (bez treningu):
+  python train.py --eval-only runs/<nazwa> --refine-steps 100 --batch 100 --outdir runs_eval
 """
 import torch  # noqa: F401  przed numpy: inaczej MKL/OpenMP z anacondy psuje wielowątkowy torch (patrz README)
 import argparse
@@ -136,11 +139,44 @@ class MixedExperiments(utils_nn.Experiments):
             w.writerows(self.history)
         return test_p, test_c
 
+    def refine(self, theta_hat, target, steps, lr):
+        """Dopasowanie theta wprost do mapy przez dekoder (Adam na theta znorm., start z theta_hat enkodera).
+
+        Każda mapa ma osobne theta, a Adam działa po współrzędnych, więc mapy dopasowują się niezależnie.
+        """
+        span = (self.hi - self.lo).double()
+        x = self.norm(theta_hat.detach()).double().requires_grad_(True)
+        opt = torch.optim.Adam([x], lr=lr)
+        target = target[:, 0].double()
+        with torch.enable_grad():
+            for _ in range(steps):
+                opt.zero_grad()
+                pred = self.model.decoder(x * span + self.lo) / self.model.i_scale
+                ((pred - target) ** 2).mean((1, 2)).sum().backward()
+                opt.step()
+        return (x.detach() * span + self.lo).to(theta_hat.dtype)
+
+    def _metrics(self, th, th_hat, map_err):
+        err = th_hat - th
+        nerr = self.norm(th_hat.to(self.device)) - self.norm(th.to(self.device))
+        theta_mse = float((nerr ** 2).mean())
+        map_mse = float(torch.cat(map_err).mean()) if map_err else None
+        return dict(theta_mse_norm=theta_mse,
+                    theta_mae_meV=err.abs().mean(0).tolist(),
+                    theta_mae_norm=nerr.abs().mean(0).cpu().tolist(),
+                    map_mse=map_mse,
+                    # względem wariancji zbioru treningowego: 1 = nie lepiej niż średnia, porównywalne między N
+                    theta_mse_rel=theta_mse / self.var_p,
+                    map_mse_rel=map_mse / self.var_c if map_mse is not None else None)
+
     @torch.no_grad()
-    def evaluate(self, loader, decode=True):
-        """Metryki końcowe: błąd theta (znormalizowany i w meV per parametr) i błąd rekonstrukcji mapy."""
+    def evaluate(self, loader, decode=True, refine_steps=0, refine_lr=1e-2):
+        """Metryki końcowe: błąd theta (znormalizowany i w meV per parametr) i błąd rekonstrukcji mapy.
+
+        refine_steps > 0: dodatkowo theta po dopasowaniu do mapy (res['refined'], zwracane th_ref).
+        """
         self.model.eval()
-        th, th_hat, map_err, examples = [], [], [], None
+        th, th_hat, th_ref, map_err, ref_err, examples = [], [], [], [], [], None
         for sample, sample0, parameters in loader:
             sample, sample0, parameters = (z.to(self.device) for z in (sample, sample0, parameters))
             theta_hat, x_hat = self.model([sample, parameters], decode=decode)
@@ -150,19 +186,20 @@ class MixedExperiments(utils_nn.Experiments):
                 map_err.append(((x_hat - sample0) ** 2).mean((1, 2, 3)).cpu())
                 if examples is None:
                     examples = (sample0[:4].cpu(), x_hat[:4].cpu())
+            if refine_steps:
+                t = self.refine(theta_hat, sample0, refine_steps, refine_lr)
+                th_ref.append(t.cpu())
+                x_ref = self.model.decoder(t)[:, None] / self.model.i_scale
+                ref_err.append(((x_ref - sample0) ** 2).mean((1, 2, 3)).cpu())
         th, th_hat = torch.cat(th), torch.cat(th_hat)
-        err = th_hat - th
-        nerr = self.norm(th_hat.to(self.device)) - self.norm(th.to(self.device))
-        theta_mse = float((nerr ** 2).mean())
-        map_mse = float(torch.cat(map_err).mean()) if map_err else None
-        res = dict(theta_mse_norm=theta_mse,
-                   theta_mae_meV=err.abs().mean(0).tolist(),
-                   theta_mae_norm=nerr.abs().mean(0).cpu().tolist(),
-                   map_mse=map_mse,
-                   # względem wariancji zbioru treningowego: 1 = nie lepiej niż średnia, porównywalne między N
-                   theta_mse_rel=theta_mse / self.var_p,
-                   map_mse_rel=map_mse / self.var_c if map_mse is not None else None)
-        return res, th.numpy(), th_hat.numpy(), examples
+        res = self._metrics(th, th_hat, map_err)
+        if refine_steps:
+            th_ref = torch.cat(th_ref)
+            res['refined'] = dict(self._metrics(th, th_ref, ref_err), steps=refine_steps, lr=refine_lr)
+            th_ref = th_ref.numpy()
+        else:
+            th_ref = None
+        return res, th.numpy(), th_hat.numpy(), th_ref, examples
 
 
 def plot_recon(examples, path, names=('wejście', 'rekonstrukcja')):
@@ -199,7 +236,7 @@ def provenance():
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--data', required=True, help='dataset.npz z generate_qd_galleries.py')
+    p.add_argument('--data', default=None, help='dataset.npz z generate_qd_galleries.py (przy --eval-only z config.json)')
     p.add_argument('--ood-data', nargs='*', default=[], help='dodatkowe zbiory testowe (np. --range-scale 1.5)')
     p.add_argument('--encoder', default='cnn_m', help='preset z models.PRESETS')
     p.add_argument('--alpha', type=float, default=0.0, help='0 = supervised, 1 = physics-informed')
@@ -217,15 +254,34 @@ def parse_args(argv=None):
     p.add_argument('--no-final-maps', action='store_true', help='nie licz rekonstrukcji map w ocenie końcowej')
     p.add_argument('--loss-norm', choices=['var', 'none'], default='var',
                    help='var: obie straty dzielone przez wariancję (theta, mapy) zbioru treningowego')
+    p.add_argument('--refine-steps', type=int, default=0,
+                   help='ocena: tyle kroków dopasowania theta do mapy przez dekoder (start z theta_hat enkodera)')
+    p.add_argument('--refine-lr', type=float, default=1e-2, help='krok Adama przy dopasowaniu (theta znorm.)')
+    p.add_argument('--eval-only', default=None, metavar='RUN_DIR',
+                   help='bez treningu: ocena RUN_DIR/encoder.pt z ustawieniami z RUN_DIR/config.json; '
+                        'wyniki w <outdir>/<nazwa>/metrics_eval.json (nic nie nadpisuje)')
     p.add_argument('--n-train-eval', type=int, default=None,
                    help='ile próbek treningowych oceniać w trybie eval (przeuczenie); domyślnie min(n_train, n_test)')
     p.add_argument('--outdir', default='runs')
     p.add_argument('--name', default=None)
-    return p.parse_args(argv)
+    a = p.parse_args(argv)
+    if not a.data and not a.eval_only:
+        p.error('wymagane --data (albo --eval-only RUN_DIR)')
+    return a
 
 
 def main(argv=None):
     a = parse_args(argv)
+    if a.eval_only:
+        src = Path(a.eval_only)
+        c = json.loads((src / 'config.json').read_text())
+        # batch nie jest przejmowany: przy ocenie nie zmienia wyniku (eval), a większy przyspiesza dopasowanie
+        for k in ('data', 'encoder', 'alpha', 'n_train', 'n_test', 'seed', 'head_margin', 'loss_norm', 'chunk'):
+            if k in c:
+                setattr(a, k, c[k])
+        a.ood_data = a.ood_data or c.get('ood_data', [])
+        a.name = c['name']
+    tag = '_eval' if a.eval_only else ''
     torch.manual_seed(a.seed)
     threads = a.threads or int(os.environ.get('SLURM_CPUS_PER_TASK', 0)) or None
     if threads:
@@ -263,32 +319,43 @@ def main(argv=None):
     config = dict(vars(a), **info, name=name, n_weights=n_w, param_names=names, device=str(device),
                   threads=torch.get_num_threads(), var_theta=var_p, var_map=var_c, n_train_eval=n_te,
                   provenance=provenance())
-    (out / 'config.json').write_text(json.dumps(config, indent=1))
+    if not a.eval_only:
+        (out / 'config.json').write_text(json.dumps(config, indent=1))
     print(f'{name}: N={N}, {info["n_train"]} train / {info["n_test"]} test, encoder {a.encoder} '
           f'({n_w:,} wag), alpha={a.alpha}, device={device}, threads={torch.get_num_threads()}', flush=True)
 
     run = MixedExperiments(device, model, train_loader, test_loader, optimizer, scheduler,
                            a.alpha, lo, hi, out, kbt_schedule, var_p, var_c, a.loss_norm == 'var',
                            train_eval_loader)
-    t0 = time.time()
-    train_loss, val_loss = run.run_training(a.epochs)
-    train_time = time.time() - t0
-    utils_nn.plot_loss(train_loss, val_loss, title=name, path=str(out))
+    if a.eval_only:
+        encoder.load_state_dict(torch.load(Path(a.eval_only) / 'encoder.pt', map_location=device, weights_only=True))
+        train_time = None
+    else:
+        t0 = time.time()
+        train_loss, val_loss = run.run_training(a.epochs)
+        train_time = round(time.time() - t0, 1)
+        utils_nn.plot_loss(train_loss, val_loss, title=name, path=str(out))
 
     model.decoder.kBT = CONSTANTS['kBT']
     decode = not a.no_final_maps
-    metrics = dict(config=config, train_time_s=round(train_time, 1))
-    metrics['train'] = run.evaluate(train_eval_loader, decode)[0]
-    metrics['test'], th, th_hat, ex = run.evaluate(test_loader, decode)
-    np.savez_compressed(out / 'predictions.npz', theta=th, theta_hat=th_hat, names=names)
+    ref = dict(refine_steps=a.refine_steps, refine_lr=a.refine_lr)
+    metrics = dict(config=config, train_time_s=train_time)
+    t0 = time.time()
+    metrics['train'] = run.evaluate(train_eval_loader, decode)[0]  # bez dopasowania: tylko luka train/test
+    metrics['test'], th, th_hat, th_ref, ex = run.evaluate(test_loader, decode, **ref)
+    extra_ref = {} if th_ref is None else dict(theta_refined=th_ref)
+    np.savez_compressed(out / f'predictions{tag}.npz', theta=th, theta_hat=th_hat, names=names, **extra_ref)
     if ex is not None:
-        plot_recon(ex, out / 'recon.png')
+        plot_recon(ex, out / f'recon{tag}.png')
     for i, (path, loader) in enumerate(extra.items()):
-        metrics[f'ood{i}'], th, th_hat, _ = run.evaluate(loader, decode)
+        metrics[f'ood{i}'], th, th_hat, th_ref, _ = run.evaluate(loader, decode, **ref)
         metrics[f'ood{i}']['data'] = path
-        np.savez_compressed(out / f'predictions_ood{i}.npz', theta=th, theta_hat=th_hat)
-    (out / 'metrics.json').write_text(json.dumps(metrics, indent=1))
-    torch.save(model.encoder.state_dict(), out / 'encoder.pt')
+        extra_ref = {} if th_ref is None else dict(theta_refined=th_ref)
+        np.savez_compressed(out / f'predictions{tag}_ood{i}.npz', theta=th, theta_hat=th_hat, **extra_ref)
+    metrics['eval_time_s'] = round(time.time() - t0, 1)
+    (out / f'metrics{tag}.json').write_text(json.dumps(metrics, indent=1))
+    if not a.eval_only:
+        torch.save(model.encoder.state_dict(), out / 'encoder.pt')
     print(json.dumps({k: v for k, v in metrics.items() if k != 'config'}, indent=1))
 
 

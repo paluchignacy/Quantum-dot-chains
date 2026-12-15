@@ -88,6 +88,13 @@ Pojedynczy przebieg: `python train.py --data data/train/N2/dataset.npz --encoder
 - `--loss-norm var` (domyślnie): L_θ i L_map dzielone przez wariancję θ i map w zbiorze treningowym, żeby α ważyło
   porównywalne wielkości (bez tego L_map jest ~4× mniejsze i α = 0.5 daje fizyce efektywnie ~20 %).
   Dla α = 0 i α = 1 nic nie zmienia (Adam nie zależy od stałej skali straty). `none` = zachowanie sprzed zmiany.
+- `--refine-steps K` (`--refine-lr`, domyślnie 1e-2; N=2: 100 kroków wystarcza): przy ocenie testu i OOD θ̂ z enkodera jest dalej dopasowywane
+  do mapy przez dekoder (Adam na θ, osobno dla każdej mapy). Wyniki w `metrics.json` pod `refined`, θ w
+  `predictions*.npz` jako `theta_refined`. Adam przesuwa θ o około `lr` na krok (w jednostkach zakresu), więc
+  `K × lr` powinno przekraczać spodziewany błąd enkodera (OOD: większy krok).
+- `--eval-only RUN_DIR`: bez treningu, ocena `RUN_DIR/encoder.pt` z ustawieniami z `RUN_DIR/config.json`
+  (np. z `--refine-steps`); wyniki w `<outdir>/<nazwa>/metrics_eval.json`, `predictions_eval*.npz`, nic nie jest nadpisywane.
+  `--batch` można zwiększyć (przy ocenie nie zmienia wyniku). `collect.py --metrics-file metrics_eval.json` zbiera te pliki.
 - `--n-train-eval`: ile próbek treningowych oceniać pod kątem przeuczenia (domyślnie min(n_train, n_test))
 - `--chunk`: pikseli na raz w dekoderze; domyślnie 4096 / 256 / 16 dla N = 2 / 3 / 4
 

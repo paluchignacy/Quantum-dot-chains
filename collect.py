@@ -18,9 +18,9 @@ import matplotlib.pyplot as plt
 METRICS = {'theta_mse_norm': 'błąd theta (MSE, znorm.)', 'map_mse': 'błąd rekonstrukcji mapy (MSE)'}
 
 
-def load(runs):
+def load(runs, metrics_file='metrics.json'):
     rows = []
-    for f in sorted(Path(runs).glob('*/metrics.json')):
+    for f in sorted(Path(runs).glob(f'*/{metrics_file}')):
         m = json.loads(f.read_text())
         c = m['config']
         row = dict(name=c['name'], N=c['N'], encoder=c['encoder'], n_weights=c['n_weights'],
@@ -31,6 +31,8 @@ def load(runs):
             if key in m:
                 for met in METRICS:
                     row[f'{key}_{met}'] = m[key][met]
+                    if 'refined' in m[key]:  # po dopasowaniu theta do mapy (--refine-steps)
+                        row[f'{key}_ref_{met}'] = m[key]['refined'][met]
         # luka uogólniania: test / train (≈1 brak przeuczenia, >>1 przeuczenie)
         for met in METRICS:
             tr, te = row.get(f'train_{met}'), row.get(f'test_{met}')
@@ -77,10 +79,11 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--runs', default='runs')
     p.add_argument('--out', default='results_summary')
+    p.add_argument('--metrics-file', default='metrics.json', help='np. metrics_eval.json (train.py --eval-only)')
     a = p.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    rows = load(a.runs)
+    rows = load(a.runs, a.metrics_file)
     if not rows:
         raise SystemExit(f'brak {a.runs}/*/metrics.json')
     fields = list(dict.fromkeys(k for r in rows for k in r))
