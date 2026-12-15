@@ -3,6 +3,8 @@
 
   L_sup = MSE(theta_hat, theta)       theta znormalizowane do [0, 1] zakresami z qd_common
   L_PI  = MSE(I, PD(theta_hat))       mapy podzielone przez i_scale; PD = MasterEquationDecoder
+Domyślnie (--loss-norm var) obie straty są dzielone przez wariancję theta i map w zbiorze treningowym,
+żeby alpha ważyło porównywalne wielkości (bez tego L_PI jest kilka razy mniejsze od L_sup).
 
 alpha = 0: czysty supervised (dekoder nieużywany w treningu), alpha = 1: czysty physics-informed (jak Hlearning).
 
@@ -66,11 +68,17 @@ class MixedExperiments(utils_nn.Experiments):
     """Experiments z Hlearning z lossem mieszanym alpha; run_training() dziedziczone."""
 
     def __init__(self, device, model, train_loader, test_loader, optimizer, scheduler,
-                 alpha, lo, hi, outdir, kbt_schedule=None):
+                 alpha, lo, hi, outdir, kbt_schedule=None, var_p=1.0, var_c=1.0, normalize=True,
+                 train_eval_loader=None):
         super().__init__(device, model, train_loader, test_loader, optimizer, scheduler,
                          criterion=nn.MSELoss(), bypass=False)
         self.alpha, self.lo, self.hi = alpha, lo.to(device), hi.to(device)
         self.outdir, self.kbt_schedule = outdir, kbt_schedule
+        # Wariancje theta (znorm.) i map na zbiorze treningowym. Przy normalize obie straty dzielone przez nie:
+        # loss / var = ułamek niewyjaśnionej wariancji, więc alpha waży porównywalne wielkości.
+        self.var_p, self.var_c = var_p, var_c
+        self.scale_p, self.scale_c = (var_p, var_c) if normalize else (1.0, 1.0)
+        self.train_eval_loader = train_eval_loader
         self.history, self.epoch, self.t0 = [], 0, time.time()
 
     def norm(self, theta):
@@ -82,8 +90,8 @@ class MixedExperiments(utils_nn.Experiments):
         loss_c = self.criterion(x_hat, sample) if x_hat is not None else torch.tensor(float('nan'))
         return loss_p, loss_c
 
-    def _run(self, loader, train):
-        decode = self.alpha > 0
+    def _run(self, loader, train, decode=None):
+        decode = self.alpha > 0 if decode is None else decode
         tot_p = tot_c = 0.
         for sample, sample0, parameters in loader:
             sample, sample0, parameters = (z.to(self.device) for z in (sample, sample0, parameters))
@@ -93,7 +101,8 @@ class MixedExperiments(utils_nn.Experiments):
                 output = self.model([sample, parameters], decode=decode)
                 loss_p, loss_c = self.loss(output, sample0, parameters)
                 if train:
-                    loss = (1 - self.alpha) * loss_p + (self.alpha * loss_c if decode else 0.)
+                    loss = ((1 - self.alpha) * loss_p / self.scale_p
+                            + (self.alpha * loss_c / self.scale_c if decode else 0.))
                     loss.backward()
                     self.optimizer.step()
             tot_p += loss_p.item()
@@ -111,8 +120,12 @@ class MixedExperiments(utils_nn.Experiments):
     def test(self):
         self.model.eval()
         test_p, test_c = self._run(self.test_loader, train=False)
-        row = dict(epoch=self.epoch, train_p=self.train_p, train_c=self.train_c, test_p=test_p,
-                   test_c=test_c, kBT=self.model.decoder.kBT, lr=self.optimizer.param_groups[0]['lr'],
+        # Błąd theta na części zbioru treningowego w trybie eval (bez dekodera, tanie): porównywalny z test_p.
+        # train_p to średnia z epoki w trybie train (BatchNorm na statystykach paczki), nie nadaje się do luki.
+        train_eval_p = (self._run(self.train_eval_loader, train=False, decode=False)[0]
+                        if self.train_eval_loader is not None else float('nan'))
+        row = dict(epoch=self.epoch, train_p=self.train_p, train_c=self.train_c, train_eval_p=train_eval_p,
+                   test_p=test_p, test_c=test_c, kBT=self.model.decoder.kBT, lr=self.optimizer.param_groups[0]['lr'],
                    time_s=round(time.time() - self.t0, 1),
                    max_rss_MB=round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1))
         self.history.append(row)
@@ -140,10 +153,15 @@ class MixedExperiments(utils_nn.Experiments):
         th, th_hat = torch.cat(th), torch.cat(th_hat)
         err = th_hat - th
         nerr = self.norm(th_hat.to(self.device)) - self.norm(th.to(self.device))
-        res = dict(theta_mse_norm=float((nerr ** 2).mean()),
+        theta_mse = float((nerr ** 2).mean())
+        map_mse = float(torch.cat(map_err).mean()) if map_err else None
+        res = dict(theta_mse_norm=theta_mse,
                    theta_mae_meV=err.abs().mean(0).tolist(),
                    theta_mae_norm=nerr.abs().mean(0).cpu().tolist(),
-                   map_mse=float(torch.cat(map_err).mean()) if map_err else None)
+                   map_mse=map_mse,
+                   # względem wariancji zbioru treningowego: 1 = nie lepiej niż średnia, porównywalne między N
+                   theta_mse_rel=theta_mse / self.var_p,
+                   map_mse_rel=map_mse / self.var_c if map_mse is not None else None)
         return res, th.numpy(), th_hat.numpy(), examples
 
 
@@ -197,6 +215,10 @@ def parse_args(argv=None):
     p.add_argument('--chunk', type=int, default=None, help='pikseli na raz w dekoderze (pamięć)')
     p.add_argument('--threads', type=int, default=None)
     p.add_argument('--no-final-maps', action='store_true', help='nie licz rekonstrukcji map w ocenie końcowej')
+    p.add_argument('--loss-norm', choices=['var', 'none'], default='var',
+                   help='var: obie straty dzielone przez wariancję (theta, mapy) zbioru treningowego')
+    p.add_argument('--n-train-eval', type=int, default=None,
+                   help='ile próbek treningowych oceniać w trybie eval (przeuczenie); domyślnie min(n_train, n_test)')
     p.add_argument('--outdir', default='runs')
     p.add_argument('--name', default=None)
     return p.parse_args(argv)
@@ -230,14 +252,24 @@ def main(argv=None):
         k0, k1, half = a.kbt_start, CONSTANTS['kBT'], max(1, a.epochs // 2)
         kbt_schedule = lambda ep: k1 if ep > half else k0 * (k1 / k0) ** ((ep - 1) / half)  # noqa: E731
 
+    # Skale strat z całego zbioru treningowego; ocena przeuczenia na jego stałym fragmencie (tryb eval).
+    train_ds = train_loader.dataset
+    var_p = float(((train_ds.theta - lo) / (hi - lo)).var(0, unbiased=False).mean())
+    var_c = float(train_ds.x.var(unbiased=False))
+    n_te = min(len(train_ds), a.n_train_eval or info['n_test'])
+    train_eval_loader = torch.utils.data.DataLoader(torch.utils.data.Subset(train_ds, range(n_te)),
+                                                    batch_size=a.batch)
+
     config = dict(vars(a), **info, name=name, n_weights=n_w, param_names=names, device=str(device),
-                  threads=torch.get_num_threads(), provenance=provenance())
+                  threads=torch.get_num_threads(), var_theta=var_p, var_map=var_c, n_train_eval=n_te,
+                  provenance=provenance())
     (out / 'config.json').write_text(json.dumps(config, indent=1))
     print(f'{name}: N={N}, {info["n_train"]} train / {info["n_test"]} test, encoder {a.encoder} '
           f'({n_w:,} wag), alpha={a.alpha}, device={device}, threads={torch.get_num_threads()}', flush=True)
 
     run = MixedExperiments(device, model, train_loader, test_loader, optimizer, scheduler,
-                           a.alpha, lo, hi, out, kbt_schedule)
+                           a.alpha, lo, hi, out, kbt_schedule, var_p, var_c, a.loss_norm == 'var',
+                           train_eval_loader)
     t0 = time.time()
     train_loss, val_loss = run.run_training(a.epochs)
     train_time = time.time() - t0
@@ -246,6 +278,7 @@ def main(argv=None):
     model.decoder.kBT = CONSTANTS['kBT']
     decode = not a.no_final_maps
     metrics = dict(config=config, train_time_s=round(train_time, 1))
+    metrics['train'] = run.evaluate(train_eval_loader, decode)[0]
     metrics['test'], th, th_hat, ex = run.evaluate(test_loader, decode)
     np.savez_compressed(out / 'predictions.npz', theta=th, theta_hat=th_hat, names=names)
     if ex is not None:

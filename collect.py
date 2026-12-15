@@ -25,11 +25,16 @@ def load(runs):
         c = m['config']
         row = dict(name=c['name'], N=c['N'], encoder=c['encoder'], n_weights=c['n_weights'],
                    alpha=c['alpha'], n_train=c['n_train'], seed=c['seed'], epochs=c['epochs'],
+                   loss_norm=c.get('loss_norm', 'none'),  # starsze przebiegi: bez normalizacji
                    train_time_s=m['train_time_s'])
-        for key in ('test', 'ood0'):
+        for key in ('train', 'test', 'ood0'):
             if key in m:
                 for met in METRICS:
                     row[f'{key}_{met}'] = m[key][met]
+        # luka uogólniania: test / train (≈1 brak przeuczenia, >>1 przeuczenie)
+        for met in METRICS:
+            tr, te = row.get(f'train_{met}'), row.get(f'test_{met}')
+            row[f'gap_{met}'] = te / tr if tr and te is not None else None
         rows.append(row)
     return rows
 

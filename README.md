@@ -26,7 +26,7 @@ Osie eksperymentu: złożoność danych (N = 2, 3, 4, liczba próbek), złożono
 | `qd_data.py` | `dataset.npz` → DataLoadery (podział train/test, normalizacja map) |
 | `train.py` | jeden trening z danym α; korzysta z `Hlearning/utils_nn.py` (Autoencoder, Experiments, plot_loss) |
 | `sweep.py` | siatka α × enkoder × n_train × seed, jedno zadanie na indeks (tablica Slurm) |
-| `collect.py` | `runs/*/metrics.json` → `results.csv` + mapy cieplne enkoder × α |
+| `collect.py` | `runs/*/metrics.json` → `results.csv` (z luką test/train `gap_*`) + mapy cieplne enkoder × α |
 | `test_decoder.py` | dekoder == generator (N = 2, 3, 4), gradient == różnice skończone |
 | `slurm/` | zadania na Topolę |
 
@@ -72,8 +72,12 @@ Pojedynczy przebieg: `python train.py --data data/train/N2/dataset.npz --encoder
 
 ## Wyniki jednego przebiegu (`runs/<nazwa>/`)
 
-- `history.csv`: loss treningowy i testowy (θ i mapa) w każdej epoce, k_BT, lr, czas
-- `metrics.json`: końcowe metryki na teście i OOD: `theta_mse_norm`, `theta_mae_meV` (per parametr), `map_mse`
+- `history.csv`: loss treningowy i testowy (θ i mapa) w każdej epoce, k_BT, lr, czas;
+  `train_eval_p` to błąd θ na fragmencie zbioru treningowego w trybie eval (porównywalny z `test_p`;
+  `train_p` jest średnią z epoki w trybie train i do oceny przeuczenia się nie nadaje)
+- `metrics.json`: końcowe metryki na fragmencie treningowym (`train`), teście i OOD: `theta_mse_norm`,
+  `theta_mae_meV` (per parametr), `map_mse` oraz `theta_mse_rel`, `map_mse_rel` (podzielone przez wariancję
+  zbioru treningowego: 1 = nie lepiej niż średnia, porównywalne między N)
 - `loss.png`, `recon.png` (mapy wejściowe vs odtworzone), `predictions.npz` (θ i θ̂), `encoder.pt`
 
 ## Opcje warte uwagi
@@ -81,6 +85,10 @@ Pojedynczy przebieg: `python train.py --data data/train/N2/dataset.npz --encoder
 - `--n-train`: liczba próbek treningowych (złożoność danych obok N)
 - `--kbt-start 0.05`: curriculum temperatury w dekoderze (gładsze mapy na początku treningu, potem k_BT = 0.01)
 - `--head-margin`: o ile θ̂ może wyjść poza zakres treningowy (ważne dla OOD)
+- `--loss-norm var` (domyślnie): L_θ i L_map dzielone przez wariancję θ i map w zbiorze treningowym, żeby α ważyło
+  porównywalne wielkości (bez tego L_map jest ~4× mniejsze i α = 0.5 daje fizyce efektywnie ~20 %).
+  Dla α = 0 i α = 1 nic nie zmienia (Adam nie zależy od stałej skali straty). `none` = zachowanie sprzed zmiany.
+- `--n-train-eval`: ile próbek treningowych oceniać pod kątem przeuczenia (domyślnie min(n_train, n_test))
 - `--chunk`: pikseli na raz w dekoderze; domyślnie 4096 / 256 / 16 dla N = 2 / 3 / 4
 
 ## Uwagi
