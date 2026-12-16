@@ -2,7 +2,11 @@ __pycache__/
 data/
 runs/
 logs/
-results/
+results/*
+!results/README.md
+!results/make_figures.py
+!results/data/
+!results/figures/
 results_summary/
 qd_galleries/
 *.pdf

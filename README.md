@@ -15,6 +15,8 @@ Osie eksperymentu: złożoność danych (N = 2, 3, 4, liczba próbek), złożono
 | 3 | 3δ, 3t, 3U (trójkąt) | 64 |
 | 4 | 4δ, 4t, 4U + 2U przekątne (kwadrat) | 256 |
 
+**Wyniki dla N=2** (wykresy, wnioski, opis badań): [`results/README.md`](results/README.md).
+
 ## Pliki
 
 | plik | rola |
