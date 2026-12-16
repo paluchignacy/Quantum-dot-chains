@@ -11,6 +11,8 @@ zakresu parametru (0–1), jeśli nie podano inaczej.
 | `figures/fig1_skalowanie.png` | błąd θ w funkcji liczby danych, przed i po dopasowaniu |
 | `figures/fig2_przeuczenie.png` | błąd train vs test i luka uogólniania |
 | `figures/fig3_dopasowanie.png` | zbieżność dopasowania i odsetek zbieżnych map OOD |
+| `N2/current_gallery.png` | 10 przykładowych map prądu I(V₁, V₂) dla losowych θ (wejście enkodera) |
+| `N2/charge_gallery.png` | mapy ładunku ⟨N⟩ dla tych samych θ (tylko poglądowo, nie wchodzą do treningu) |
 | `make_figures.py` | wykresy z `data/*.csv` (`python results/make_figures.py`) |
 
 ## Najważniejsze wnioski

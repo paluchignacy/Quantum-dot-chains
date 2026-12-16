@@ -7,6 +7,9 @@ results/*
 !results/make_figures.py
 !results/data/
 !results/figures/
+!results/N2/
+results/N2/*
+!results/N2/*_gallery.png
 results_summary/
 qd_galleries/
 *.pdf
