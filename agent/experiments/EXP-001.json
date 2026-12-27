@@ -1,0 +1,25 @@
+{
+  "id": "EXP-001",
+  "kind": "sweep",
+  "date": "2026-12-23",
+  "proposed_by": "human + claude (przed systemem agentowym, wpis wsteczny)",
+  "question": "Czy przy trudniejszych danych (N=3) trening physics-informed zaczyna wygrywać z nadzorowanym?",
+  "hypothesis": "N=3 jest trudniejsze (więcej parametrów, słabsze uwarunkowanie), więc α=0 bardziej się przeucza; α>0 zmniejszy lukę test/train, zwłaszcza przy n=300.",
+  "prediction": {"metric": "test theta_mse_norm i luka test/train", "expect": "α=0.5 lub α=1 ma mniejszy błąd testu niż α=0 przy n=300"},
+  "playbook_refs": [],
+  "cluster": "rysy",
+  "commands": [
+    "sbatch --export=ALL,N=3,SAMPLES=3000,OOD=500 slurm/generate_rysy.sbatch",
+    "sbatch --dependency=afterok:223598 --export=ALL,N=3 slurm/smoke_gpu.sbatch",
+    "sbatch --array=0-5 --gres=gpu:volta:1 -t 24:00:00 -J qd-sweep-N3 --export=ALL,N=3,ALPHAS=\"0 0.5 1\",ENCODERS=cnn_m,NTRAIN=\"300 1000\",SEEDS=0,EPOCHS=40 slurm/sweep_gpu.sbatch"
+  ],
+  "code_commit": "1e86aff",
+  "job_ids": {"generate": 223598, "smoke": 223599, "sweep": 223606},
+  "cost_gpu_h": 9,
+  "status": "running",
+  "partial_results": {
+    "N3_cnn_m_a0_n300_s0": {"train": 1.81e-4, "test": 6.30e-3, "ood": 4.80e-2},
+    "N3_cnn_m_a0_n1000_s0": {"train": 2.94e-4, "test": 1.71e-3, "ood": 2.73e-2}
+  },
+  "reflection": null
+}

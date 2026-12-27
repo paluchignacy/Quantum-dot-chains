@@ -32,6 +32,11 @@ Host rysy
   ProxyCommand ssh -o ControlPath=~/.ssh/cm-topola -W %h:%p ipaluch@hpc.icm.edu.pl
 ```
 
+Sockety **padają przy uśpieniu Maca / zmianie sieci** (w praktyce po ~40 min, nie po 8 h). Przy długim
+czekaniu na joby: `caffeinate -i` w osobnym terminalu, `ServerAliveInterval=60` także dla Topoli, a pętle
+czekające muszą wykrywać utratę socketu (`ssh -O check rysy || exit`) zamiast milczeć. Joby w Slurmie
+liczą się dalej niezależnie od socketu.
+
 Sprawdzenie przed pracą: `ssh -O check topola; ssh -O check rysy`. Brak socketu (`No such file`) →
 poproś użytkownika o komendy wyżej; nie próbuj logować się hasłem (`BatchMode=yes` przy testach).
 

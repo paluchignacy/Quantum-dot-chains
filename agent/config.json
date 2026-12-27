@@ -1,0 +1,11 @@
+{
+  "budget_gpu_h": 60,
+  "approval_threshold_gpu_h": 4,
+  "default_cluster": "rysy",
+  "gpu": "--gres=gpu:volta:1",
+  "models": {
+    "generator": "claude (Claude Code)",
+    "reflector": "claude (Claude Code)",
+    "curator": "claude (Claude Code)"
+  }
+}
