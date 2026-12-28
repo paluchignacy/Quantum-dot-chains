@@ -9,3 +9,14 @@
 {"date": "2026-12-28", "source": "EXP-001", "op": "tag", "id": "exp-002"}
 {"date": "2026-12-28", "source": "EXP-001", "op": "tag", "id": "train-007"}
 {"date": "2026-12-28", "source": "EXP-001", "op": "tag", "id": "train-006"}
+{"date": "2026-12-28", "source": "EXP-002,EXP-003", "op": "update", "id": "train-010"}
+{"date": "2026-12-28", "source": "EXP-002,EXP-003", "op": "add", "id": "train-011"}
+{"date": "2026-12-28", "source": "EXP-002,EXP-003", "op": "update", "id": "train-004"}
+{"date": "2026-12-28", "source": "EXP-002,EXP-003", "op": "add", "id": "phys-005"}
+{"date": "2026-12-28", "source": "EXP-002,EXP-003", "op": "update", "id": "cost-004"}
+{"date": "2026-12-28", "source": "EXP-002,EXP-003", "op": "tag", "id": "train-010"}
+{"date": "2026-12-28", "source": "EXP-002,EXP-003", "op": "tag", "id": "cost-002"}
+{"date": "2026-12-28", "source": "EXP-002,EXP-003", "op": "tag", "id": "exp-002"}
+{"date": "2026-12-28", "source": "EXP-002,EXP-003", "op": "tag", "id": "train-004"}
+{"date": "2026-12-28", "source": "EXP-002,EXP-003", "op": "tag", "id": "cost-004"}
+{"date": "2026-12-28", "source": "EXP-002,EXP-003", "op": "tag", "id": "exp-001"}

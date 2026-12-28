@@ -9,7 +9,12 @@
     "metric": "test theta_mse_norm i train map_mse_rel, n=300",
     "expect": "jeśli optymalizacja: α=1 test θ ≤ 1.1e-2 (≥2× lepiej niż 2.28e-2) i train map_mse_rel ≤ 0.035; α=0 zmiana < 20 %. Jeśli α=1 poprawi się < 20 % — ograniczenie nie leży w harmonogramie lr."
   },
-  "playbook_refs": ["train-010", "train-009", "cost-002", "exp-002"],
+  "playbook_refs": [
+    "train-010",
+    "train-009",
+    "cost-002",
+    "exp-002"
+  ],
   "cluster": "rysy",
   "commands": [
     "sbatch --array=0-1 --gres=gpu:volta:1 -t 12:00:00 -J qd-exp002 --export=ALL,N=3,ALPHAS=\"0 1\",ENCODERS=cnn_m,NTRAIN=300,SEEDS=0,EPOCHS=80,EXTRA=\"--outdir runs_exp002\" slurm/sweep_gpu.sbatch"
@@ -23,5 +28,24 @@
     "n=1000: ten sam test 3× drożej (~6 GPU-h); n=300 wystarcza do rozstrzygnięcia",
     "więcej seedów EXP-001: różnica α=1 vs α=0 (3.6×) jest daleko poza typowym rozrzutem; seedy ważne dla α=0.5, ale mniej informacyjne teraz"
   ],
-  "status": "proposed"
+  "status": "completed",
+  "verdict": "refuted",
+  "cost_gpu_h_actual": 2.06,
+  "reflection": "agent/reflections/EXP-002.json",
+  "job_ids": {
+    "sweep": 224084
+  },
+  "results": {
+    "N3_cnn_m_a0_n300_s0 (80ep)": {
+      "train": 8.97e-05,
+      "test": 0.00592,
+      "ood": 0.0477
+    },
+    "N3_cnn_m_a1_n300_s0 (80ep)": {
+      "train": 0.0148,
+      "test": 0.0171,
+      "ood": 0.0672
+    }
+  },
+  "human_review": "werdykt zaakceptowany 2026-12-28"
 }

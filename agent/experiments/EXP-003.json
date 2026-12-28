@@ -29,8 +29,8 @@
     "pełne 300 + 500 map: ~8 GPU-h na enkoder",
     "wszystkie 6 enkoderów od razu: ~10 GPU-h, najpierw 2 skrajne"
   ],
-  "status": "running",
-  "human_review": "zgoda na koszt i zmianę kodu 2026-12-28",
+  "status": "completed",
+  "human_review": "werdykt zaakceptowany 2026-12-28",
   "code_commit": "7f84be2",
   "job_ids": {
     "smoke": 224088,
@@ -51,5 +51,31 @@
     },
     "cost_s_per_map_step": 0.41
   },
-  "adjustment": "EVAL_MAX 100 -> 50: zmierzony koszt 0.41 s/mapę/krok dawał 4.6 GPU-h dla 100+100 map (> zatwierdzone 3.2); 50+50 ≈ 2.3 GPU-h"
+  "adjustment": "EVAL_MAX 100 -> 50: zmierzony koszt 0.41 s/mapę/krok dawał 4.6 GPU-h dla 100+100 map (> zatwierdzone 3.2); 50+50 ≈ 2.3 GPU-h",
+  "verdict": "inconclusive",
+  "cost_gpu_h_actual": 1.83,
+  "reflection": "agent/reflections/EXP-003.json",
+  "results": {
+    "N3_cnn_m_a0_n1000_s0": {
+      "test": [
+        0.00177,
+        9.31e-05
+      ],
+      "ood": [
+        0.0311,
+        0.00717
+      ]
+    },
+    "N3_cnn_m_a1_n1000_s0": {
+      "test": [
+        0.00688,
+        0.00104
+      ],
+      "ood": [
+        0.0561,
+        0.011
+      ]
+    },
+    "_format": "[przed refine, po refine], 50+50 map"
+  }
 }
