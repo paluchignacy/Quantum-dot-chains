@@ -27,16 +27,21 @@ badać generalizację (OOD, przeuczenie) i odporność (szum). Metoda: Hlearning
 - [train-009] (h:0 s:0) N=3: α=1 jest 3.6–4.8× gorsze od α=0 na teście (n=300: 2.3e-2 vs 6.3e-3; n=1000: 8.2e-3 vs 1.7e-3), α=0.5 ≈ α=0 (+8–15 %, 1 seed); wzorzec z N=2 (train-001) utrzymuje się i nasila. — dowód: EXP-001
 - [train-010] (h:0 s:1) N=3, α=1: 2× więcej epok (80) poprawia test θ tylko o 25 % (2.28e-2 → 1.71e-2, mapa train 0.072 → 0.043) i α=1 zostaje 2.9× gorsze od α=0 — harmonogram lr NIE jest główną przyczyną. Przy lr=1e-3 trening niestabilny, przy 1e-4 krzywa wypłaszcza się po ~30 epokach. — dowód: EXP-001, EXP-002
 - [train-011] (h:0 s:0) α=0 przy 40 epokach jest zbieżne (N=3: 80 epok daje test −6 %, luka 35× → 66×); nie wydłużać treningu nadzorowanego. — dowód: EXP-002
+- [train-012] (h:0 s:0) N=3, α=0: pojemność CNN mocno pomaga — test θ n=1000: cnn_s (19k) 9.0e-3, cnn_m (295k) 1.7e-3, cnn_l (4.7M) 9.3e-4 = resnet34 (21M) 9.3e-4; nasycenie ~5M wag. Większy CNN zmniejsza też lukę przy n=300 (cnn_l 11× vs cnn_m 35×). cnn_m nie jest najlepszym punktem odniesienia. — dowód: EXP-004
+- [train-013] (h:0 s:0) ViT (vit_t/s/m) przy przepisie CNN (Adam 1e-3, 40 epok, bez warmup) są niedouczone na N=3: train ≈ test, 10–60× gorsze od cnn_l, większy ViT gorszy. To nie jest jeszcze wniosek o architekturze — potrzebny osobny przepis (warmup, mniejszy lr, więcej epok). — dowód: EXP-004
 
 ## Koszt i infrastruktura
 - [cost-001] (h:0 s:0) Generator map N=3: ~12.5 s/mapę/rdzeń; 3500 map na 16 rdzeniach Rysów ≈ 45 min (slurm/generate_rysy.sbatch). — dowód: job 223598
 - [cost-002] (h:2 s:0) Trening N=3, V100: α=0 ~10–15 s/epokę; α>0 ~88 s/epokę (n=300) i ~270 s/epokę (n=1000) → 40 epok ≈ 1.0 h / 3.0 h (potwierdzone; 6 zadań na jednym węźle bez spowolnienia). N=2 α>0: ~460 s cały trening. — dowód: EXP-001, sacct 223606
 - [cost-003] (h:1 s:0) Na Rysach zawsze --gres=gpu:volta:1: bez tego job może trafić na TITAN X (12 GB, wolniejszy) i czasy są nieporównywalne. — dowód: job 223599
 - [cost-004] (h:1 s:0) Refine N=3 na V100: ~0.29–0.41 s/mapę/krok → 100 kroków × 100 map ≈ 0.8–1.15 h na enkoder; pełne 800 map to ~8 h. Oceniać na 50–100 map (train.py --eval-max, slurm/eval_gpu.sbatch), najpierw próba na 10. — dowód: EXP-003, joby 224088/224112/224113
-- [infra-001] (h:0 s:0) Połączenia z ICM tylko przez sockety otwarte przez użytkownika (hasło); padają przy uśpieniu Maca → przy długim czekaniu `caffeinate -i`; pętle czekające muszą wykrywać utratę socketu. — dowód: sesja 2026-12-23
+- [cost-005] (h:0 s:0) Trening α=0 N=3 (40 epok) na V100: 9–90 s na przebieg dla wszystkich enkoderów (cnn_s … resnet34, vit_m); przegląd 14 enkoderów ≈ 0.13 GPU-h. Szacować z czasu epoki, nie z liczby wag. — dowód: EXP-004
+- [infra-001] (h:1 s:0) Połączenia z ICM tylko przez sockety otwarte przez użytkownika (hasło); padają co 30–60 min (uśpienie Maca, sieć). Pętle czekające muszą wykrywać utratę socketu; po wysłaniu jobów dodać job podsumowujący na klastrze: `sbatch --dependency=afterany:<joby> -o agent_summary/EXP-XXX.md --wrap 'python3 agent/tools/results.py ...'`. — dowód: sesje 2026-12-23..28, job 224201
 - [infra-002] (h:0 s:0) Topola ma csh: polecenia zawsze przez `ssh host 'bash -s' <<'EOF'`. Rysy ~/pinns to kopia rsync (nie git), wersja w .commit. — dowód: .claude/skills/icm-clusters
+- [infra-003] (h:0 s:0) Rysy: limit 2 węzłów na użytkownika (QOSMaxNodePerUserLimit), wspólny z innymi projektami użytkownika (np. hnn-gen); większe tablice i równoległe eksperymenty czekają w kolejce. — dowód: EXP-004, squeue 2026-12-28
+- [infra-004] (h:0 s:0) Opcje sbatch zawsze PRZED nazwą skryptu — wszystko po nazwie trafia do skryptu, a job zostaje wysłany. Siatkę sprawdzać przez `python sweep.py ... --list/--count`. — dowód: incydent 224176 (EXP-004)
 
 ## Strategia eksperymentów
 - [exp-001] (h:2 s:0) Przed dużą siatką: smoke (2 epoki α=0 i α=1) dla nowego N lub enkodera, żeby zmierzyć koszt; dopiero potem sweep. — dowód: EXP-001
-- [exp-002] (h:2 s:0) Pozostawać przy ustawieniach N=2 (cnn_m, 40 epok, head-margin 0.3, seed 0) przy nowym N, żeby wyniki były porównywalne; zmieniać jedną oś naraz. — dowód: EXP-001
-- [exp-003] (h:0 s:0) Oś modelu jest najsłabiej pokryta (tylko cnn_s 1 seed, cnn_m); ResNet/ViT przy α=0 są tanie (minuty) — dobry wypełniacz kolejki obok drogich α>0. — dowód: results/README.md, Ograniczenia
+- [exp-002] (h:3 s:0) Pozostawać przy ustawieniach N=2 (cnn_m, 40 epok, head-margin 0.3, seed 0) przy nowym N, żeby wyniki były porównywalne; zmieniać jedną oś naraz. — dowód: EXP-001
+- [exp-003] (h:1 s:0) Oś modelu dla N=3, α=0 pokryta w EXP-004 (8 enkoderów × n ∈ {300, 1000}, 1 seed). Otwarte: α>0 dla innych enkoderów niż cnn_m (szczególnie cnn_l oraz niedouczone cnn_s i ViT), przepis dla ViT, oś modelu dla N=2. — dowód: results/README.md, EXP-004

@@ -20,3 +20,13 @@
 {"date": "2026-12-28", "source": "EXP-002,EXP-003", "op": "tag", "id": "train-004"}
 {"date": "2026-12-28", "source": "EXP-002,EXP-003", "op": "tag", "id": "cost-004"}
 {"date": "2026-12-28", "source": "EXP-002,EXP-003", "op": "tag", "id": "exp-001"}
+{"date": "2026-12-28", "source": "EXP-004", "op": "add", "id": "train-012"}
+{"date": "2026-12-28", "source": "EXP-004", "op": "add", "id": "train-013"}
+{"date": "2026-12-28", "source": "EXP-004", "op": "update", "id": "exp-003"}
+{"date": "2026-12-28", "source": "EXP-004", "op": "add", "id": "cost-005"}
+{"date": "2026-12-28", "source": "EXP-004", "op": "add", "id": "infra-003"}
+{"date": "2026-12-28", "source": "EXP-004", "op": "add", "id": "infra-004"}
+{"date": "2026-12-28", "source": "EXP-004", "op": "update", "id": "infra-001"}
+{"date": "2026-12-28", "source": "EXP-004", "op": "tag", "id": "exp-003"}
+{"date": "2026-12-28", "source": "EXP-004", "op": "tag", "id": "exp-002"}
+{"date": "2026-12-28", "source": "EXP-004", "op": "tag", "id": "infra-001"}

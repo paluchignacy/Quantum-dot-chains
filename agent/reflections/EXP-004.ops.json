@@ -1,0 +1,12 @@
+{"ops": [
+  {"op": "add", "section": "Trening i metryki", "prefix": "train", "text": "N=3, α=0: pojemność CNN mocno pomaga — test θ n=1000: cnn_s (19k) 9.0e-3, cnn_m (295k) 1.7e-3, cnn_l (4.7M) 9.3e-4 = resnet34 (21M) 9.3e-4; nasycenie ~5M wag. Większy CNN zmniejsza też lukę przy n=300 (cnn_l 11× vs cnn_m 35×). cnn_m nie jest najlepszym punktem odniesienia.", "evidence": "EXP-004"},
+  {"op": "add", "section": "Trening i metryki", "prefix": "train", "text": "ViT (vit_t/s/m) przy przepisie CNN (Adam 1e-3, 40 epok, bez warmup) są niedouczone na N=3: train ≈ test, 10–60× gorsze od cnn_l, większy ViT gorszy. To nie jest jeszcze wniosek o architekturze — potrzebny osobny przepis (warmup, mniejszy lr, więcej epok).", "evidence": "EXP-004"},
+  {"op": "update", "id": "exp-003", "text": "Oś modelu dla N=3, α=0 pokryta w EXP-004 (8 enkoderów × n ∈ {300, 1000}, 1 seed). Otwarte: α>0 dla innych enkoderów niż cnn_m (szczególnie cnn_l oraz niedouczone cnn_s i ViT), przepis dla ViT, oś modelu dla N=2.", "evidence": "results/README.md, EXP-004"},
+  {"op": "add", "section": "Koszt i infrastruktura", "prefix": "cost", "text": "Trening α=0 N=3 (40 epok) na V100: 9–90 s na przebieg dla wszystkich enkoderów (cnn_s … resnet34, vit_m); przegląd 14 enkoderów ≈ 0.13 GPU-h. Szacować z czasu epoki, nie z liczby wag.", "evidence": "EXP-004"},
+  {"op": "add", "section": "Koszt i infrastruktura", "prefix": "infra", "text": "Rysy: limit 2 węzłów na użytkownika (QOSMaxNodePerUserLimit), wspólny z innymi projektami użytkownika (np. hnn-gen); większe tablice i równoległe eksperymenty czekają w kolejce.", "evidence": "EXP-004, squeue 2026-12-28"},
+  {"op": "add", "section": "Koszt i infrastruktura", "prefix": "infra", "text": "Opcje sbatch zawsze PRZED nazwą skryptu — wszystko po nazwie trafia do skryptu, a job zostaje wysłany. Siatkę sprawdzać przez `python sweep.py ... --list/--count`.", "evidence": "incydent 224176 (EXP-004)"},
+  {"op": "update", "id": "infra-001", "text": "Połączenia z ICM tylko przez sockety otwarte przez użytkownika (hasło); padają co 30–60 min (uśpienie Maca, sieć). Pętle czekające muszą wykrywać utratę socketu; po wysłaniu jobów dodać job podsumowujący na klastrze: `sbatch --dependency=afterany:<joby> -o agent_summary/EXP-XXX.md --wrap 'python3 agent/tools/results.py ...'`.", "evidence": "sesje 2026-12-23..28, job 224201"},
+  {"op": "tag", "id": "exp-003", "helpful": 1},
+  {"op": "tag", "id": "exp-002", "helpful": 1},
+  {"op": "tag", "id": "infra-001", "helpful": 1}
+]}
