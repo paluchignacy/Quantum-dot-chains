@@ -9,16 +9,30 @@
     "metric": "test/OOD theta_mse_norm po refine (100 kroków, lr 1e-2), enkodery N3 α=0 i α=1, n=1000",
     "expect": "test po refine ≤ 1e-4 dla obu; OOD ≥5× lepiej niż przed refine; α=0 i α=1 po refine w granicach 2× (jak N=2)"
   },
-  "playbook_refs": ["train-004", "train-005", "cost-004", "phys-004"],
+  "playbook_refs": [
+    "train-004",
+    "train-005",
+    "cost-004",
+    "phys-004"
+  ],
   "cluster": "rysy",
   "commands": [
-    "(po zmianie kodu) python train.py --eval-only runs/N3_cnn_m_a{0,1}_n1000_s0 --refine-steps 100 --refine-lr 1e-2 --eval-max 100 --batch 50 --outdir runs_exp003"
+    "sbatch --export=ALL,RUN=runs/N3_cnn_m_a1_n1000_s0,EVAL_MAX=10,OUTDIR=runs_exp003_smoke slurm/eval_gpu.sbatch  # próba kosztu",
+    "sbatch --export=ALL,RUN=runs/N3_cnn_m_a{0,1}_n1000_s0,EVAL_MAX=100,OUTDIR=runs_exp003 slurm/eval_gpu.sbatch  # po próbie"
   ],
   "code_change": "train.py: flaga --eval-max K — ocena tylko pierwszych K map z każdego zbioru (test, OOD) przy --eval-only; nie zmienia podziału train/test. Teraz n_test jest brany z config.json przebiegu, a OOD ma zawsze 500 map, więc refine N=3 na pełnych zbiorach to ~8 GPU-h na enkoder.",
   "cost_gpu_h": 3.2,
   "cost_note": "szacunek z cost-002: ~0.29 s/mapę na krok fwd+bwd → 100 kroków × 200 map ≈ 1.6 GPU-h na enkoder; niepewny — najpierw próba na 10 mapach",
   "needs_approval": true,
   "success_criteria": "metrics_eval.json: test/ood refined theta_mse_norm, odsetek zbieżnych (< 1e-4); porównanie z results/README.md §4",
-  "alternatives_rejected": ["pełne 300 + 500 map: ~8 GPU-h na enkoder", "wszystkie 6 enkoderów od razu: ~10 GPU-h, najpierw 2 skrajne"],
-  "status": "proposed"
+  "alternatives_rejected": [
+    "pełne 300 + 500 map: ~8 GPU-h na enkoder",
+    "wszystkie 6 enkoderów od razu: ~10 GPU-h, najpierw 2 skrajne"
+  ],
+  "status": "running",
+  "human_review": "zgoda na koszt i zmianę kodu 2026-12-28",
+  "code_commit": "7f84be2",
+  "job_ids": {
+    "smoke": 224088
+  }
 }
