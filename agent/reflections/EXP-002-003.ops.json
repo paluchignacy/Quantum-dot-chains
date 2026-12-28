@@ -1,0 +1,13 @@
+{"ops": [
+  {"op": "update", "id": "train-010", "text": "N=3, α=1: 2× więcej epok (80) poprawia test θ tylko o 25 % (2.28e-2 → 1.71e-2, mapa train 0.072 → 0.043) i α=1 zostaje 2.9× gorsze od α=0 — harmonogram lr NIE jest główną przyczyną. Przy lr=1e-3 trening niestabilny, przy 1e-4 krzywa wypłaszcza się po ~30 epokach.", "evidence": "EXP-001, EXP-002"},
+  {"op": "add", "section": "Trening i metryki", "prefix": "train", "text": "α=0 przy 40 epokach jest zbieżne (N=3: 80 epok daje test −6 %, luka 35× → 66×); nie wydłużać treningu nadzorowanego.", "evidence": "EXP-002"},
+  {"op": "update", "id": "train-004", "text": "Enkoder + refine przy ocenie bije oba podejścia osobno. N=2: po refine α prawie nie ma znaczenia (OOD 82–91 % zbieżnych). N=3: refine 100 kroków poprawia test 6–19×, OOD 4–5×, ale nie zbiega (test 9e-5–1e-3 vs N=2 ~4e-9), więc enkoder dalej ma znaczenie: α=0 vs α=1 po refine 11× na teście, 1.5× na OOD. Najlepsze N=3: α=0 + refine, test 9.3e-5.", "evidence": "results/README.md §4, EXP-003"},
+  {"op": "add", "section": "Wnioski fizyczne i identyfikowalność", "prefix": "phys", "text": "N=3 po refine najgorzej wyznaczone są U13 i δ1 (MAE_norm α=0 0.005/0.004), nie tylko parametry QD3 jak w samym enkoderze — słabo uwarunkowany kierunek QD1–QD3.", "evidence": "EXP-003"},
+  {"op": "update", "id": "cost-004", "text": "Refine N=3 na V100: ~0.29–0.41 s/mapę/krok → 100 kroków × 100 map ≈ 0.8–1.15 h na enkoder; pełne 800 map to ~8 h. Oceniać na 50–100 map (train.py --eval-max, slurm/eval_gpu.sbatch), najpierw próba na 10.", "evidence": "EXP-003, joby 224088/224112/224113"},
+  {"op": "tag", "id": "train-010", "harmful": 1},
+  {"op": "tag", "id": "cost-002", "helpful": 1},
+  {"op": "tag", "id": "exp-002", "helpful": 1},
+  {"op": "tag", "id": "train-004", "helpful": 1},
+  {"op": "tag", "id": "cost-004", "helpful": 1},
+  {"op": "tag", "id": "exp-001", "helpful": 1}
+]}

@@ -1,0 +1,40 @@
+{
+  "experiment": "EXP-003",
+  "status": "completed",
+  "checks": {
+    "jobs": "224088 (próba) 14:22, 224112 47:36, 224113 48:04 — COMPLETED, exit 0",
+    "nan_or_errors": "brak",
+    "gpu_h": {"estimated": 2.3, "actual": 1.83, "detail": "0.41 s/mapę/krok zmierzone w próbie; pełne joby szybsze (50+50 map ≈ 2840 s)"},
+    "adjustment": "EVAL_MAX 50 zamiast 100 (koszt), 100 kroków, lr 1e-2"
+  },
+  "facts": [
+    "α=0 (n=1000) refine: test 1.77e-3 → 9.31e-5 (19×), OOD 3.11e-2 → 7.17e-3 (4.3×); mapa test 0.029 → 0.0003, OOD 0.392 → 0.016.",
+    "α=1 (n=1000) refine: test 6.88e-3 → 1.04e-3 (6.6×), OOD 5.61e-2 → 1.10e-2 (5.1×); mapa test 0.041 → 0.0027, OOD 0.403 → 0.016.",
+    "Po refine α=0 vs α=1: test 9.3e-5 vs 1.04e-3 (11× różnicy), OOD 7.2e-3 vs 1.1e-2 (1.5×).",
+    "N=2 (results/README §4) po refine 100 kroków: test ~4e-9, OOD 0.6–1.5e-3; N=3 jest 4–5 rzędów gorsze na teście i ~5–10× gorsze na OOD.",
+    "Po refine największe błędy (MAE_norm, test): α=0 U13 0.0050, δ1 0.0041; α=1 U13 0.0187, δ1 0.0129; najmniejsze t12, U12 (~0.0015–0.003).",
+    "Najlepszy wynik N=3 jak dotąd: α=0 + refine, test 9.3e-5 (vs sam enkoder α=0 1.7e-3)."
+  ],
+  "verdict": "inconclusive",
+  "verdict_reason": "Przewidywania: (1) test po refine ≤ 1e-4 dla obu — tylko α=0 (9.3e-5), α=1 1.0e-3 nie; (2) OOD ≥5× — α=1 tak (5.1×), α=0 nie (4.3×); (3) α=0 i α=1 po refine w granicach 2× — OOD tak (1.5×), test nie (11×). Rdzeń hipotezy (refine wyraźnie pomaga dla N=3) potwierdzony; teza z N=2, że po refine α przestaje mieć znaczenie, dla N=3 nie przenosi się na test — 100 kroków nie wystarcza do zbieżności, więc punkt startowy (enkoder) nadal decyduje.",
+  "lessons": [
+    {"text": "N=3: refine 100 kroków (lr 1e-2) poprawia θ 6–19× na teście i 4–5× na OOD, ale nie zbiega jak N=2 (test 9e-5–1e-3 vs ~4e-9); różnica α=0 vs α=1 zostaje na teście (11×), na OOD prawie znika (1.5×).", "evidence": "EXP-003, runs_exp003 (50+50 map)", "kind": "science"},
+    {"text": "Najlepsza strategia dla N=3 jak dla N=2: trening nadzorowany (α=0) + refine fizyką przy ocenie (test 9.3e-5); fizyka w treningu nic nie dodaje.", "evidence": "EXP-001, EXP-002, EXP-003", "kind": "science"},
+    {"text": "Refine N=3 kosztuje ~0.29–0.41 s/mapę/krok na V100 (100 kroków × 100 map ≈ 0.8–1.15 h); planować 50–100 map na zbiór.", "evidence": "joby 224088, 224112, 224113", "kind": "cost"},
+    {"text": "Po refine N=3 najgorzej wyznaczone są U13 i δ1 (nie tylko parametry QD3 jak w samym enkoderze) — kierunek słabo uwarunkowany łączący QD1–QD3.", "evidence": "EXP-003 MAE_norm po refine", "kind": "science"}
+  ],
+  "playbook_feedback": [
+    {"id": "train-004", "helpful": 1, "why": "trafnie wskazał refine jako najlepszą strategię (potwierdzone dla N=3)"},
+    {"id": "cost-004", "helpful": 1, "why": "ostrzeżenie o koszcie refine N=3 skłoniło do próby i podzbioru"},
+    {"id": "exp-001", "helpful": 1, "why": "próba na 10 mapach zmierzyła koszt i uniknęła przekroczenia budżetu"},
+    {"id": "train-005", "helpful": 0, "why": "lr 1e-2 przyjęty z N=2; dla N=3 nie wiadomo, czy optymalny"}
+  ],
+  "thesis_relevant": [
+    "Dla N=3, jak dla N=2, najlepszy wynik daje enkoder nadzorowany + dopasowanie θ przez dekoder fizyczny przy ocenie (test 9.3e-5, 19× lepiej niż sam enkoder).",
+    "W przeciwieństwie do N=2, dla N=3 dopasowanie nie zbiega w 100 krokach, więc jakość enkodera nadal ma znaczenie po refine — złożoność danych przesuwa ciężar z 'fizyka wystarczy' na 'dobry punkt startowy'."
+  ],
+  "open_questions": [
+    "Ile kroków/jaki lr refine potrzebuje N=3 do zbieżności (jak N=2)? Trajektoria refine na kilku mapach (200–500 kroków) rozstrzygnie.",
+    "Czy OOD po refine jest ograniczone przez mapy z θ poza zakresem (jak N=2)? Analiza na predictions_eval_ood0.npz — bez GPU."
+  ]
+}

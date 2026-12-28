@@ -1,0 +1,67 @@
+{
+  "id": "EXP-005",
+  "kind": "eval",
+  "date": "2026-12-28",
+  "proposed_by": "generator (claude)",
+  "question": "Czy refine N=3 zbiega przy większej liczbie kroków (300 zamiast 100), tzn. czy ograniczeniem jest liczba kroków, czy minima lokalne / słabe uwarunkowanie?",
+  "hypothesis": "Brak zbieżności w EXP-003 to głównie za mało kroków: przy 300 krokach test po refine spadnie o rząd wielkości dla obu enkoderów, a różnica α=0 vs α=1 zmaleje.",
+  "prediction": {
+    "metric": "test/OOD theta_mse_norm po refine, 10+10 map, α=0 i α=1 (n=1000)",
+    "expect": "300 kroków: test ≥10× niżej niż po 100 krokach (α=0 ≤1e-5, α=1 ≤1e-4); jeśli < 3× — ograniczeniem nie jest liczba kroków"
+  },
+  "playbook_refs": [
+    "train-004",
+    "train-005",
+    "cost-004",
+    "phys-005"
+  ],
+  "cluster": "rysy",
+  "commands": [
+    "sbatch --export=ALL,RUN=runs/N3_cnn_m_a{0,1}_n1000_s0,EVAL_MAX=10,STEPS=300,OUTDIR=runs_exp005 slurm/eval_gpu.sbatch"
+  ],
+  "code_change": null,
+  "cost_gpu_h": 1.4,
+  "cost_note": "0.41 s/mapę/krok × 20 map × 300 kroków ≈ 0.7 h na enkoder",
+  "needs_approval": false,
+  "success_criteria": "porównanie z EXP-003 na tych samych pierwszych 10 mapach (eval_max wybiera pierwsze K) — uwaga: EXP-003 raportuje średnią z 50 map; porównywać też z próbą 224088 (10 map, 100 kroków, α=1)",
+  "alternatives_rejected": [
+    "pełna trajektoria krok po kroku: wymaga zmiany kodu (zapis historii refine) — jeśli 300 kroków nie wystarczy",
+    "większy lr: ryzyko niestabilności, train-005 dotyczył N=2"
+  ],
+  "status": "completed",
+  "job_ids": {
+    "eval_a0": 224185,
+    "eval_a1": 224186,
+    "summary_cancelled": 224201
+  },
+  "code_commit": "7f84be2",
+  "verdict": "inconclusive",
+  "verdict_note": "rozdzielony: α=0 potwierdzone (zbieżność 2.3e-15), α=1 obalone (2.1×)",
+  "cost_gpu_h_actual": 1.34,
+  "reflection": "agent/reflections/EXP-005.json",
+  "human_review": "werdykt zaakceptowany 2026-12-28",
+  "results": {
+    "N3_cnn_m_a0_n1000_s0": {
+      "test": [
+        0.00128,
+        2.31e-15
+      ],
+      "ood": [
+        0.0303,
+        0.000131
+      ]
+    },
+    "N3_cnn_m_a1_n1000_s0": {
+      "test": [
+        0.00549,
+        0.000206
+      ],
+      "ood": [
+        0.0528,
+        0.00429
+      ],
+      "test_100steps": 0.000439
+    },
+    "_format": "[przed, po 300 krokach], 10 map"
+  }
+}

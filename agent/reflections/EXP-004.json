@@ -1,0 +1,44 @@
+{
+  "experiment": "EXP-004",
+  "status": "completed",
+  "checks": {
+    "jobs": "224184_0..13 COMPLETED (14/14), rysy-n6/n7 V100; kolejka ograniczona QOSMaxNodePerUserLimit (2 węzły/użytkownika)",
+    "nan_or_errors": "brak",
+    "gpu_h": {"estimated": 2.0, "actual": 0.13, "detail": "trening 9–89 s na przebieg (40 epok, α=0) + ocena; dużo taniej niż szacunek"},
+    "incident": "224176 wysłany przez pomyłkę (flaga za nazwą skryptu) i anulowany po ~13 s, bez skutków"
+  },
+  "facts": [
+    "Test θ, n=1000 (α=0): cnn_s 9.04e-3 | cnn_m 1.71e-3 | cnn_l 9.29e-4 | resnet18 1.16e-3 | resnet34 9.27e-4 | vit_t 1.59e-2 | vit_s 2.31e-2 | vit_m 5.78e-2.",
+    "Test θ, n=300: cnn_s 3.17e-2 | cnn_m 6.30e-3 | cnn_l 3.46e-3 | resnet18 6.07e-3 | resnet34 4.38e-3 | vit_t 6.84e-2 | vit_s 7.31e-2 | vit_m 8.12e-2.",
+    "Liczba wag: cnn_s 19k, cnn_m 295k, cnn_l 4.7M, resnet18 11.2M, resnet34 21.3M, vit_t 0.46M, vit_s 2.7M, vit_m 14.3M.",
+    "CNN: błąd maleje monotonicznie z rozmiarem (n=1000: 9.0e-3 → 1.7e-3 → 9.3e-4); cnn_l i resnet34 najlepsze i równe (9.3e-4, −46 % vs cnn_m), także na OOD (1.83e-2 vs 2.73e-2, −33 %).",
+    "Większy CNN zmniejsza też przeuczenie przy n=300: luka cnn_l 11× vs cnn_m 35× (resnet18 34×, resnet34 18×).",
+    "ViT: niedouczone — train ≈ test (luka 1.0–1.5) i błąd treningowy wysoki (n=1000: 1.0e-2–5.6e-2); im większy ViT, tym gorzej (vit_t < vit_s < vit_m). cnn_s też niedouczony (luka 1.2–1.5).",
+    "Odtworzenie mapy (map_mse_rel test, n=1000) śledzi błąd θ: cnn_l 0.019, resnet34 0.019, cnn_m 0.029, vit_m 0.52."
+  ],
+  "verdict": "confirmed",
+  "verdict_reason": "Wszystkie trzy przewidywania spełnione: (1) najlepszy z {cnn_l, resnet18, resnet34} przy n=1000 jest 46 % lepszy niż cnn_m (próg 20 %); (2) ViT przy n=300 11–13× gorsze od cnn_m; (3) cnn_s 5.3× gorszy od cnn_m (próg 2×). Zastrzeżenie: ViT trenowane tym samym przepisem co CNN (Adam 1e-3, 40 epok, bez warmup) — ich słabość to niedouczenie przy tym przepisie, nie udowodniony limit architektury.",
+  "lessons": [
+    {"text": "N=3, α=0: pojemność CNN ma duży wpływ — cnn_s 9.0e-3 → cnn_m 1.7e-3 → cnn_l 9.3e-4 (n=1000); cnn_l (4.7M) = resnet34 (21M), więc powyżej ~5M wag CNN/ResNet się wysyca. Dotychczasowy punkt odniesienia cnn_m nie jest najlepszy.", "evidence": "EXP-004, runs_exp004", "kind": "science"},
+    {"text": "ViT (vit_t/s/m) przy przepisie CNN (Adam 1e-3, 40 epok, bez warmup) są niedouczone na N=3: train ≈ test, 10–60× gorsze od cnn_l, większy ViT gorszy. Przed wnioskiem o architekturze potrzebny przepis dla ViT (warmup, mniejszy lr, więcej epok).", "evidence": "EXP-004", "kind": "science"},
+    {"text": "Trening α=0 dla N=3 kosztuje 9–90 s na przebieg (40 epok) także dla ResNet/ViT; przegląd 14 enkoderów ≈ 0.13 GPU-h. Szacować z czasu epoki, nie z liczby wag.", "evidence": "EXP-004", "kind": "cost"},
+    {"text": "Rysy: limit 2 węzłów na użytkownika (QOSMaxNodePerUserLimit), wspólny z innymi projektami użytkownika; tablice > ~8 zadań i równoległe eksperymenty czekają w kolejce.", "evidence": "squeue 2026-12-28", "kind": "infra"},
+    {"text": "Opcje sbatch zawsze PRZED nazwą skryptu: wszystko po nazwie skryptu trafia do skryptu jako argumenty, a job zostaje wysłany. Do sprawdzenia siatki używać `python sweep.py ... --list/--count`, nie sbatch.", "evidence": "incydent 224176", "kind": "infra"},
+    {"text": "Socket z Maca pada co 30–60 min; po wysłaniu jobów dodawać job podsumowujący na klastrze (sbatch --dependency=afterany:<joby> --wrap 'python3 agent/tools/results.py ...' -o agent_summary/EXP-XXX.md) i odczytywać plik po ponownym połączeniu.", "evidence": "job 224201", "kind": "infra"}
+  ],
+  "playbook_feedback": [
+    {"id": "exp-003", "helpful": 1, "why": "wskazał tanią i najsłabiej pokrytą oś — dała największy dotąd zysk (−46 %)"},
+    {"id": "exp-002", "helpful": 1, "why": "te same ustawienia co EXP-001 — bezpośrednie porównanie z cnn_m"},
+    {"id": "infra-001", "helpful": 1, "why": "pętla wykryła utratę socketu zamiast milczeć"}
+  ],
+  "thesis_relevant": [
+    "Złożoność modelu: dla N=3 w treningu nadzorowanym pojemność CNN zmniejsza błąd θ 10× (cnn_s → cnn_l) i ogranicza przeuczenie; nasycenie przy ~5M wag (cnn_l ≈ resnet34).",
+    "Wszystkie dotychczasowe porównania α (EXP-001–003) użyły cnn_m, który nie jest najlepszym enkoderem — porównanie supervised vs physics-informed trzeba powtórzyć dla cnn_l.",
+    "ViT przy prostym przepisie nie uczą się map transportu N=3 — ciekawy kandydat, gdzie fizyka w stracie mogłaby pomóc (brak biasu indukcyjnego), ale najpierw trzeba wykluczyć zły przepis treningu."
+  ],
+  "open_questions": [
+    "Czy α>0 pomaga modelom, które same są niedouczone (cnn_s, ViT)? To pierwszy reżim, w którym fizyka w treningu ma realną szansę wygrać.",
+    "Czy przy cnn_l przewaga α=0 nad α=1 utrzymuje się (EXP-001 dotyczył cnn_m)?",
+    "Jaki przepis treningu dla ViT (warmup + lr 3e-4, 100 epok) daje uczciwe porównanie?"
+  ]
+}

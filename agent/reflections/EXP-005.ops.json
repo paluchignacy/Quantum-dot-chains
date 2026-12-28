@@ -1,0 +1,10 @@
+{"ops": [
+  {"op": "update", "id": "phys-001", "text": "θ jest z mapy wyznaczalne jednoznacznie dla N=2 i N=3 — refine przez dekoder zbiega do prawdziwego θ (N=2: ~1e-14 z każdego startu; N=3: 2.3e-15 po 300 krokach ze startu enkodera α=0, 10 map). Ograniczeniem jest sieć/punkt startowy, nie fizyka.", "evidence": "results/README.md §3, EXP-005"},
+  {"op": "add", "section": "Trening i metryki", "prefix": "train", "text": "N=3: enkoder α=1 daje gorszy start dla refine niż α=0 — ze startu α=1 refine utyka (100 → 300 kroków: test 4.4e-4 → 2.1e-4, tylko 2×), ze startu α=0 zbiega dokładnie (2.3e-15). Physics-informed w treningu pogarsza też procedurę enkoder + refine (10 map, 1 seed).", "evidence": "EXP-005, próba 224088"},
+  {"op": "update", "id": "train-004", "text": "Enkoder + refine przy ocenie bije oba podejścia osobno. N=2: 100 kroków wystarcza, po refine α prawie nie ma znaczenia (OOD 82–91 % zbieżnych). N=3: potrzeba ~300 kroków (lr 1e-2) — wtedy ze startu α=0 test zbiega do ~1e-15, OOD 1.3e-4 (10 map); przy 100 krokach test 9e-5. Najlepsza procedura N=3: α=0 + refine 300 kroków.", "evidence": "results/README.md §4, EXP-003, EXP-005"},
+  {"op": "update", "id": "infra-001", "text": "Połączenia z ICM tylko przez sockety otwarte przez użytkownika (hasło); padają co 30–60 min. Pętle czekające muszą wykrywać utratę socketu. Job podsumowujący (`sbatch --dependency=afterany:<joby> -o agent_summary/EXP-XXX.md --wrap 'python3 agent/tools/results.py ...'`) sam zajmuje slot w limicie 2 węzłów i może utknąć w kolejce — jeśli plik nie powstał, czytać wyniki bezpośrednio.", "evidence": "sesje 2026-12-23..28, joby 224201, 224210"},
+  {"op": "tag", "id": "train-004", "helpful": 1},
+  {"op": "tag", "id": "phys-001", "helpful": 1},
+  {"op": "tag", "id": "phys-005", "helpful": 1},
+  {"op": "tag", "id": "infra-001", "harmful": 1}
+]}

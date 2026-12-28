@@ -260,6 +260,9 @@ def parse_args(argv=None):
     p.add_argument('--eval-only', default=None, metavar='RUN_DIR',
                    help='bez treningu: ocena RUN_DIR/encoder.pt z ustawieniami z RUN_DIR/config.json; '
                         'wyniki w <outdir>/<nazwa>/metrics_eval.json (nic nie nadpisuje)')
+    p.add_argument('--eval-max', type=int, default=None, metavar='K',
+                   help='ocena końcowa (test i OOD) tylko na pierwszych K mapach każdego zbioru; podział train/test '
+                        'bez zmian. Dla drogiego dopasowania (N>=3, --refine-steps) przy --eval-only')
     p.add_argument('--n-train-eval', type=int, default=None,
                    help='ile próbek treningowych oceniać w trybie eval (przeuczenie); domyślnie min(n_train, n_test)')
     p.add_argument('--outdir', default='runs')
@@ -337,6 +340,10 @@ def main(argv=None):
         utils_nn.plot_loss(train_loss, val_loss, title=name, path=str(out))
 
     model.decoder.kBT = CONSTANTS['kBT']
+    if a.eval_max:
+        cut = lambda dl: torch.utils.data.DataLoader(  # noqa: E731
+            torch.utils.data.Subset(dl.dataset, range(min(a.eval_max, len(dl.dataset)))), batch_size=a.batch)
+        test_loader, extra = cut(test_loader), {k: cut(v) for k, v in extra.items()}
     decode = not a.no_final_maps
     ref = dict(refine_steps=a.refine_steps, refine_lr=a.refine_lr)
     metrics = dict(config=config, train_time_s=train_time)

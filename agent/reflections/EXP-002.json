@@ -1,0 +1,36 @@
+{
+  "experiment": "EXP-002",
+  "status": "completed",
+  "checks": {
+    "jobs": "224084_0 COMPLETED 2:11, 224084_1 COMPLETED 2:01:33, exit 0, rysy-n7 (V100)",
+    "epochs": "80/80 w obu",
+    "nan_or_errors": "brak",
+    "gpu_h": {"estimated": 2.1, "actual": 2.06}
+  },
+  "facts": [
+    "α=1, n=300, 80 vs 40 epok: test θ 1.71e-2 vs 2.28e-2 (−25 %, 1.33×); OOD 6.72e-2 vs 7.92e-2 (−15 %); train θ 1.48e-2 vs 2.08e-2.",
+    "α=1 mapa: train map_mse_rel 0.043 vs 0.072, test 0.093 vs 0.126. α=0 (40 ep) train map_mse_rel 0.008.",
+    "α=0 kontrola, 80 vs 40 epok: test θ 5.92e-3 vs 6.30e-3 (−6 %), train 9.0e-5 vs 1.8e-4 (luka 66× vs 35×).",
+    "α=1 nadal 2.9× gorsze od α=0 na teście (1.71e-2 vs 5.92e-3), przy równej liczbie epok.",
+    "Krzywa α=1 (80 ep): przy lr=1e-3 (ep. 1–26) test θ niestabilny (np. ep. 10: 0.034, ep. 15: 0.065, ep. 22: 0.028); po redukcji do 1e-4 spada 0.025 → 0.0198 (ep. 30) → 0.0174 (ep. 53), potem przy 1e-5 praktycznie stoi (0.0170 w ep. 80). Strata mapy train_c 1.53e-3 → 8.4e-4."
+  ],
+  "verdict": "refuted",
+  "verdict_reason": "Przewidywanie dla hipotezy optymalizacyjnej: α=1 test θ ≤ 1.1e-2 (≥2×) i train map_mse_rel ≤ 0.035. Wynik: 1.71e-2 (1.33×) i 0.043 — poprawa realna (−25 %, powyżej progu 20 %), ale wyraźnie mniejsza niż przewidywana. Harmonogram lr wyjaśnia tylko niewielką część słabości α=1; krzywa wypłaszcza się już przy lr=1e-4, więc samo wydłużanie treningu nie dogoni α=0.",
+  "lessons": [
+    {"text": "N=3, α=1: podwojenie epok (80) poprawia test θ tylko o 25 % (2.28e-2 → 1.71e-2) i α=1 zostaje 2.9× gorsze od α=0; słabość α=1 nie wynika głównie z harmonogramu lr.", "evidence": "EXP-002", "kind": "science"},
+    {"text": "N=3, α=1 przy lr=1e-3 trenuje niestabilnie (test θ skacze 0.03–0.065 między epokami); postęp jest głównie po redukcji do 1e-4, a przy 1e-4 krzywa wypłaszcza się po ~30 epokach.", "evidence": "EXP-002, history.csv runs_exp002/N3_cnn_m_a1_n300_s0", "kind": "science"},
+    {"text": "α=0 przy 40 epokach jest już zbieżne (80 epok: test −6 %), dłuższy trening tylko pogłębia przeuczenie (luka 35× → 66×).", "evidence": "EXP-002", "kind": "science"}
+  ],
+  "playbook_feedback": [
+    {"id": "train-010", "harmful": 1, "why": "hipoteza o harmonogramie lr jako głównej przyczynie się nie potwierdziła (tylko −25 %)"},
+    {"id": "cost-002", "helpful": 1, "why": "szacunek 2.1 GPU-h trafny (2.06)"},
+    {"id": "exp-002", "helpful": 1, "why": "zmiana jednej osi (epoki) + kontrola α=0 pozwoliła oddzielić efekt"}
+  ],
+  "thesis_relevant": [
+    "Słabość physics-informed (α=1) przy N=3 nie znika przy dłuższym treningu: 2× więcej epok daje −25 %, a α=1 pozostaje ~3× gorsze od nadzorowanego. To wzmacnia wniosek, że ograniczenie leży w samej stracie fizycznej (krajobraz/gradient), nie w budżecie treningu."
+  ],
+  "open_questions": [
+    "Czy inny optymalizator / mniejszy stały lr (np. 3e-4 bez skoków) usunie niestabilność α=1? Wymaga zmiany kodu (scheduler).",
+    "Czy curriculum k_BT (--kbt-start) pomaga α=1 przy N=3 (gładszy krajobraz)? Flaga istnieje, nietestowana dla N=3."
+  ]
+}

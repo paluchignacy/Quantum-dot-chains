@@ -1,0 +1,64 @@
+{
+  "id": "EXP-004",
+  "kind": "sweep",
+  "date": "2026-12-28",
+  "proposed_by": "generator (claude)",
+  "question": "Jak złożoność modelu (rozmiar, architektura enkodera) zmienia jakość odczytu θ przy N=3 w treningu nadzorowanym? Oś modelu jest najsłabiej pokryta (exp-003), a od jakości enkodera zależy refine N=3 (train-004).",
+  "hypothesis": "Przy n=1000 większe CNN/ResNet poprawiają test θ względem cnn_m; ViT bez dużej liczby danych są gorsze (słabszy bias indukcyjny), szczególnie przy n=300; cnn_s za mały.",
+  "prediction": {
+    "metric": "test theta_mse_norm, α=0",
+    "expect": "n=1000: najlepszy z {cnn_l, resnet18, resnet34} ≥20 % lepszy niż cnn_m (1.71e-3); vit_* przy n=300 gorsze od cnn_m (6.3e-3); cnn_s ≥2× gorszy od cnn_m"
+  },
+  "playbook_refs": [
+    "exp-003",
+    "train-011",
+    "train-004",
+    "exp-002"
+  ],
+  "cluster": "rysy",
+  "commands": [
+    "sbatch --array=0-13 --gres=gpu:volta:1 -t 6:00:00 -J qd-exp004 --export=ALL,N=3,ALPHAS=0,ENCODERS=\"cnn_s cnn_l resnet18 resnet34 vit_t vit_s vit_m\",NTRAIN=\"300 1000\",SEEDS=0,EPOCHS=40,EXTRA=\"--outdir runs_exp004\" slurm/sweep_gpu.sbatch"
+  ],
+  "code_change": null,
+  "cost_gpu_h": 2.0,
+  "cost_note": "α=0 cnn_m: ~10–15 s/epokę; ResNet/ViT kilka razy wolniejsze — szacunek 2–10 min na przebieg × 14",
+  "needs_approval": false,
+  "success_criteria": "tabela test/OOD/luka dla 8 enkoderów (z cnn_m z EXP-001) × 2 n; wybór najlepszego enkodera jako punktu startowego refine i kandydata do α>0",
+  "alternatives_rejected": [
+    "α>0 dla nowych enkoderów od razu: 1–3 h na przebieg; najpierw tani przegląd α=0",
+    "N=2: oś modelu też słaba, ale N=3 jest bieżącym frontem"
+  ],
+  "status": "completed",
+  "job_ids": {
+    "sweep": 224184,
+    "cancelled_mistake": 224176
+  },
+  "incident": "224176: przypadkowo wysłany (flaga --test-only za nazwą skryptu trafia do skryptu, nie do sbatch), outdir runs_exp005_x; anulowany po ~13 s, brak wyników, logi usunięte",
+  "code_commit": "7f84be2",
+  "verdict": "confirmed",
+  "cost_gpu_h_actual": 0.13,
+  "reflection": "agent/reflections/EXP-004.json",
+  "human_review": "werdykt zaakceptowany 2026-12-28",
+  "results": {
+    "test_n1000": {
+      "cnn_s": 0.00904,
+      "cnn_m": 0.00171,
+      "cnn_l": 0.000929,
+      "resnet18": 0.00116,
+      "resnet34": 0.000927,
+      "vit_t": 0.0159,
+      "vit_s": 0.0231,
+      "vit_m": 0.0578
+    },
+    "test_n300": {
+      "cnn_s": 0.0317,
+      "cnn_m": 0.0063,
+      "cnn_l": 0.00346,
+      "resnet18": 0.00607,
+      "resnet34": 0.00438,
+      "vit_t": 0.0684,
+      "vit_s": 0.0731,
+      "vit_m": 0.0812
+    }
+  }
+}

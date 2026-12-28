@@ -1,0 +1,47 @@
+{
+  "experiment": "EXP-001",
+  "status": "completed",
+  "checks": {
+    "jobs": "223606_0..5 COMPLETED, exit 0, rysy-n7 (V100)",
+    "epochs": "40/40 we wszystkich 6 przebiegach",
+    "nan_or_errors": "brak",
+    "gpu_h": {"estimated": 9, "actual": 8.1, "detail": "α>0: 2×0.99 h (n=300) + 2×3.02 h (n=1000), α=0: 2×0.02 h"}
+  },
+  "facts": [
+    "Test θ (theta_mse_norm), n=300: α=0 6.30e-3, α=0.5 6.79e-3 (+8 %), α=1 2.28e-2 (3.6× gorzej).",
+    "Test θ, n=1000: α=0 1.71e-3, α=0.5 1.96e-3 (+15 %), α=1 8.18e-3 (4.8× gorzej).",
+    "OOD θ: n=300 α=0 4.80e-2, α=0.5 4.96e-2, α=1 7.92e-2; n=1000 α=0 2.73e-2, α=0.5 2.81e-2, α=1 4.90e-2.",
+    "Luka test/train, n=300: α=0 34.8×, α=0.5 7.3×, α=1 1.1×; n=1000: 5.8×, 2.7×, 1.07×. Luka maleje, bo rośnie błąd TRENINGOWY (α=0 1.8e-4 → α=1 2.1e-2), a nie dlatego, że spada testowy.",
+    "Odtworzenie mapy (map_mse_rel): α=1 odtwarza mapy GORZEJ niż α=0, mimo że α=1 optymalizuje wprost stratę mapy: train 0.071 vs 0.008 (n=300), test 0.126 vs 0.084; n=1000 test 0.048 vs 0.031.",
+    "α=1 n=300: strata mapy (train_c) prawie płaska od ~epoki 30 (1.31e-3 → 1.28e-3) przy lr=1e-5; w epoce 20 (lr 1e-4) jeszcze malała (1.65e-3). lr redukowane ×0.1 w epokach 13 i 26.",
+    "Największe błędy α=1 (theta_mae_norm, n=300): t13 0.172, U23 0.161, U13 0.152, t23 0.142 — parametry z udziałem QD3 (kropka bez elektrody); najmniejsze t12 0.056, U12 0.075. U α=0 ten sam porządek, ale słabszy (0.031–0.083).",
+    "Koszt zgodny z cost-002: α>0 n=300 ~59.6 min, n=1000 ~3.02 h na V100."
+  ],
+  "verdict": "refuted",
+  "verdict_reason": "Hipoteza: α>0 da mniejszy błąd testu niż α=0 przy n=300. Wynik: α=0.5 jest o 8 % gorszy (prawdopodobnie w granicach rozrzutu — 1 seed), α=1 3.6× gorszy. Zmniejszenie luki test/train jest artefaktem wyższego błędu treningowego, nie lepszej generalizacji. Dla N=3 (jak dla N=2) sam enkoder physics-informed nie wygrywa.",
+  "lessons": [
+    {"text": "N=3: α=1 jest 3.6–4.8× gorsze od α=0 na teście, α=0.5 ≈ α=0 (+8–15 %, 1 seed); wzorzec z N=2 utrzymuje się i nasila przy trudniejszych danych.", "evidence": "EXP-001, runs/N3_cnn_m_a{0,0.5,1}_n{300,1000}_s0", "kind": "science"},
+    {"text": "Mniejsza luka test/train przy α>0 nie oznacza lepszej generalizacji: wynika z wyższego błędu treningowego. Porównywać błąd testu/OOD, a lukę tylko pomocniczo.", "evidence": "EXP-001: α=1 n=300 luka 1.1× przy train 2.1e-2 vs α=0 luka 35× przy train 1.8e-4", "kind": "science"},
+    {"text": "N=3, α=1 jest niedouczone optymalizacyjnie: odtwarza mapy treningowe 9× gorzej niż α=0 (który map nie optymalizuje), a strata mapy staje po redukcji lr do 1e-5. Harmonogram lr z N=2 (×0.1 w 1/3 i 2/3 epok) jest dla PI za agresywny; to hipoteza do sprawdzenia, nie wniosek.", "evidence": "EXP-001: map_mse_rel train 0.071 vs 0.008; history.csv α=1 n=300 epoki 20–40", "kind": "science"},
+    {"text": "N=3: najsłabiej wyznaczane są parametry z udziałem QD3 (t13, t23, U13, U23), szczególnie przy α=1 — QD3 nie ma elektrody, więc wpływa na prąd tylko pośrednio i daje słaby gradient z dekodera.", "evidence": "EXP-001: theta_mae_norm α=1 n=300 t13 0.172 vs t12 0.056", "kind": "science"},
+    {"text": "Koszt N=3 α>0 na V100 potwierdzony: n=300 ~1.0 h, n=1000 ~3.0 h (40 epok); 6 zadań na jednym węźle (rysy-n7) nie spowalnia istotnie.", "evidence": "sacct 223606", "kind": "cost"}
+  ],
+  "playbook_feedback": [
+    {"id": "cost-002", "helpful": 1, "why": "trafny szacunek czasu (1 h / 3+ h)"},
+    {"id": "cost-003", "helpful": 1, "why": "zamówienie volta dało porównywalne czasy"},
+    {"id": "exp-001", "helpful": 1, "why": "smoke przed sweepem zmierzył koszt i wykrył zły typ GPU"},
+    {"id": "exp-002", "helpful": 1, "why": "te same ustawienia co N=2 pozwoliły na bezpośrednie porównanie"},
+    {"id": "train-007", "helpful": 1, "why": "wczesny wzrost błędu był przejściowy, przebiegi nie zostały przerwane"},
+    {"id": "train-006", "harmful": 1, "why": "sugerował, że duża luka przy N=3 to reżim, gdzie fizyka pomoże — nie pomogła; luka maleje z niewłaściwego powodu"}
+  ],
+  "thesis_relevant": [
+    "Dla N=3, jak dla N=2, trening physics-informed nie poprawia odczytu θ przez sam enkoder; przy α=1 pogarsza go 3.6–4.8×.",
+    "α=1 nie osiąga nawet lepszego odtworzenia map niż trening nadzorowany — sugeruje to problem optymalizacji (krajobraz straty fizycznej / harmonogram lr), a nie ograniczenie informacji w mapie. Wymaga sprawdzenia przed tezą.",
+    "Parametry kropki bez elektrody (QD3) są najtrudniejsze do odczytania — fizycznie interpretowalny wynik dla N=3."
+  ],
+  "open_questions": [
+    "Czy α=1 z dłuższym treningiem / łagodniejszym lr (np. cosine, 80 epok) dogoni α=0? Rozstrzyga: problem optymalizacji vs informacji.",
+    "Czy refine przy ocenie dla N=3 daje to samo co dla N=2 (błąd ~0 na teście)? Jeśli tak — fizyka przy ocenie nadal wygrywa.",
+    "Czy różnica α=0.5 vs α=0 (+8–15 %) jest istotna? Potrzebne seedy."
+  ]
+}

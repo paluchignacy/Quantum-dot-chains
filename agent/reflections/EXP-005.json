@@ -1,0 +1,40 @@
+{
+  "experiment": "EXP-005",
+  "status": "completed",
+  "checks": {
+    "jobs": "224185 COMPLETED 39:43, 224186 COMPLETED 40:41, exit 0",
+    "nan_or_errors": "brak",
+    "gpu_h": {"estimated": 1.4, "actual": 1.34},
+    "summary_job": "224201 utknął w kolejce (QOSMaxNodePerUserLimit) mimo zakończonych jobów — job podsumowujący sam zajmuje slot węzła"
+  },
+  "facts": [
+    "α=0 (n=1000), 10 map, 300 kroków: test 1.28e-3 → 2.3e-15 (mapa 2.0e-14) — dokładna zbieżność do prawdziwego θ dla wszystkich 9 parametrów; OOD 3.03e-2 → 1.31e-4.",
+    "α=1 (n=1000), te same 10 map: 100 kroków test 4.39e-4, OOD 8.02e-3 (próba 224088); 300 kroków test 2.06e-4, OOD 4.29e-3 — tylko 2.1× / 1.9× lepiej, brak zbieżności.",
+    "α=1 po 300 krokach najgorsze parametry (MAE_norm, test): t23 0.013, U23 0.010, δ2 0.0055; OOD: U13 0.060, δ1 0.043.",
+    "α=0 OOD po 300 krokach: najgorsze U13 0.011, δ1 0.008 (ten sam kierunek QD1–QD3 co w phys-005).",
+    "Różnica α=0 vs α=1 po refine rośnie z liczbą kroków: test 11× przy 100 krokach (EXP-003, 50 map) → ~1e11× przy 300 (10 map)."
+  ],
+  "verdict": "inconclusive",
+  "verdict_reason": "Wynik rozdzielony: dla α=0 przewidywanie spełnione z nadmiarem (≥10× i ≤1e-5: test 2.3e-15, dokładna zbieżność), dla α=1 obalone (2.1× < próg 3×, ≤1e-4 niespełnione: 2.06e-4). Liczba kroków ogranicza refine startujący z enkodera α=0, ale nie z enkodera α=1 — tam refine utyka (minimum lokalne lub bardzo płaski kierunek). 10 map, 1 seed.",
+  "lessons": [
+    {"text": "N=3: θ jest z mapy wyznaczalne jednoznacznie, jak dla N=2 — refine 300 kroków (lr 1e-2) ze startu enkodera α=0 zbiega do prawdziwego θ (test 2.3e-15, wszystkie 9 parametrów).", "evidence": "EXP-005, runs_exp005/N3_cnn_m_a0_n1000_s0 (10 map)", "kind": "science"},
+    {"text": "N=3: enkoder α=1 daje gorszy punkt startowy dla refine niż α=0 — z jego predykcji refine utyka (300 kroków: test 2.1e-4, tylko 2× lepiej niż po 100), a z α=0 zbiega dokładnie. Physics-informed w treningu szkodzi nawet strategii 'enkoder + refine'.", "evidence": "EXP-005, porównanie z próbą 224088 na tych samych 10 mapach", "kind": "science"},
+    {"text": "Refine N=3 wymaga ~300 kroków (lr 1e-2) do zbieżności na teście, nie 100 jak N=2; koszt ~0.4 s/mapę/krok, czyli ~2 min na mapę.", "evidence": "EXP-003, EXP-005", "kind": "cost"},
+    {"text": "Job podsumowujący z --dependency sam zajmuje slot w limicie 2 węzłów (QOSMaxNodePerUserLimit) i może czekać długo po zakończeniu jobów; jeśli plik agent_summary nie powstał, czytać wyniki bezpośrednio (results.py) zamiast czekać.", "evidence": "job 224201", "kind": "infra"}
+  ],
+  "playbook_feedback": [
+    {"id": "train-004", "helpful": 1, "why": "kierunek 'enkoder + refine' potwierdzony; po 300 krokach N=3 zachowuje się jak N=2 dla α=0"},
+    {"id": "phys-001", "helpful": 1, "why": "jednoznaczność θ z N=2 przenosi się na N=3"},
+    {"id": "phys-005", "helpful": 1, "why": "U13 i δ1 znów najtrudniejsze (OOD)"},
+    {"id": "infra-001", "harmful": 1, "why": "zalecany job podsumowujący utknął w kolejce QOS — zalecenie niepełne"}
+  ],
+  "thesis_relevant": [
+    "Dla N=3 parametry Hamiltonianu są z mapy prądu wyznaczalne jednoznacznie: dopasowanie przez dekoder fizyczny ze startu enkodera nadzorowanego zbiega do prawdziwego θ (błąd ~1e-15) — wynik N=2 uogólnia się na N=3.",
+    "Enkoder trenowany physics-informed (α=1) daje punkt startowy, z którego dopasowanie nie zbiega w 300 krokach — fizyka w treningu nie tylko nie pomaga samemu enkoderowi, ale też pogarsza całą procedurę enkoder + refine. 10 map, 1 seed — do potwierdzenia na większej próbce."
+  ],
+  "open_questions": [
+    "Czy α=1 + refine utyka w minimum lokalnym, czy tylko zbiega bardzo wolno (więcej kroków / większy lr)? Rozstrzygnie trajektoria refine.",
+    "Jaki odsetek map OOD zbiega przy 300 krokach ze startu α=0 (N=2: 82–91 % przy 100 krokach)? Potrzebna większa próbka niż 10 map.",
+    "Czy lepszy enkoder (cnn_l, EXP-004) daje jeszcze lepszy start dla OOD?"
+  ]
+}
