@@ -1,0 +1,27 @@
+{
+  "id": "EXP-002",
+  "kind": "sweep",
+  "date": "2026-12-28",
+  "proposed_by": "generator (claude)",
+  "question": "Czy słabość α=1 przy N=3 to problem optymalizacji (za szybka redukcja lr), czy ograniczenie informacji / krajobrazu straty fizycznej?",
+  "hypothesis": "α=1 jest niedouczone: strata mapy staje po redukcji lr do 1e-5 (train-010). Przy 80 epokach lr=1e-3 trwa 26 epok zamiast 13, więc α=1 powinno wyraźnie się poprawić; α=0 (kontrola) prawie nie, bo już zbiega.",
+  "prediction": {
+    "metric": "test theta_mse_norm i train map_mse_rel, n=300",
+    "expect": "jeśli optymalizacja: α=1 test θ ≤ 1.1e-2 (≥2× lepiej niż 2.28e-2) i train map_mse_rel ≤ 0.035; α=0 zmiana < 20 %. Jeśli α=1 poprawi się < 20 % — ograniczenie nie leży w harmonogramie lr."
+  },
+  "playbook_refs": ["train-010", "train-009", "cost-002", "exp-002"],
+  "cluster": "rysy",
+  "commands": [
+    "sbatch --array=0-1 --gres=gpu:volta:1 -t 12:00:00 -J qd-exp002 --export=ALL,N=3,ALPHAS=\"0 1\",ENCODERS=cnn_m,NTRAIN=300,SEEDS=0,EPOCHS=80,EXTRA=\"--outdir runs_exp002\" slurm/sweep_gpu.sbatch"
+  ],
+  "code_change": null,
+  "cost_gpu_h": 2.1,
+  "needs_approval": false,
+  "success_criteria": "porównanie z EXP-001 (40 epok): α=1 test θ, train/test map_mse_rel, krzywa train_c w history.csv (czy nadal maleje w końcówce).",
+  "alternatives_rejected": [
+    "stały lr / cosine: czystszy test, ale wymaga zmiany kodu (scheduler na sztywno MultiStepLR) — następny krok, jeśli EXP-002 wskaże na lr",
+    "n=1000: ten sam test 3× drożej (~6 GPU-h); n=300 wystarcza do rozstrzygnięcia",
+    "więcej seedów EXP-001: różnica α=1 vs α=0 (3.6×) jest daleko poza typowym rozrzutem; seedy ważne dla α=0.5, ale mniej informacyjne teraz"
+  ],
+  "status": "proposed"
+}
