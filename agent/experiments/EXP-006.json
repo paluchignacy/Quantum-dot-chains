@@ -1,0 +1,24 @@
+{
+  "id": "EXP-006",
+  "kind": "sweep",
+  "date": "2026-12-28",
+  "proposed_by": "generator (claude)",
+  "question": "Czy werdykt 'supervised wygrywa' (EXP-001, cnn_m) zależy od pojemności modelu? Sprawdzić α>0 dla najlepszego enkodera (cnn_l) i dla niedouczonego (cnn_s) — pierwszy reżim, gdzie fizyka w stracie ma realną szansę pomóc.",
+  "hypothesis": "cnn_l: α=0 nadal wygrywa (dużo danych do etykiet, enkoder nie jest wąskim gardłem), α=0.5 ≈ α=0. cnn_s: model niedouczony — strata fizyczna daje bogatszy sygnał (4096 pikseli zamiast 9 liczb), więc α=0.5 poprawi test θ względem α=0.",
+  "prediction": {"metric": "test theta_mse_norm, n=300", "expect": "cnn_l: α=0.5 w granicach ±20 % od α=0 (3.46e-3), α=1 ≥2× gorsze; cnn_s: α=0.5 ≥20 % lepsze niż α=0 (3.17e-2)"},
+  "playbook_refs": ["train-012", "train-013", "train-009", "train-010", "cost-002", "exp-002"],
+  "cluster": "rysy",
+  "commands": ["sbatch --array=0-3 --gres=gpu:volta:1 -t 12:00:00 -J qd-exp006 --export=ALL,N=3,ALPHAS=\"0.5 1\",ENCODERS=\"cnn_s cnn_l\",NTRAIN=300,SEEDS=0,EPOCHS=40,EXTRA=\"--outdir runs_exp006\" slurm/sweep_gpu.sbatch",
+               "sbatch --dependency=afterany:<job> -p gpu -A app-installers -n 1 -c 1 -t 00:10:00 -o agent_summary/EXP-006.md --wrap 'cd ~/pinns; sacct ...; python3 agent/tools/results.py runs_exp006 runs_exp004 --filter n300'"],
+  "code_change": null,
+  "cost_gpu_h": 4.4,
+  "cost_note": "α>0 N=3 n=300: ~1.0 h (cost-002, dekoder dominuje, enkoder mniej istotny) × 4, +10 % na większy cnn_l; α=0 dla obu już jest w EXP-004",
+  "needs_approval": true,
+  "success_criteria": "test/OOD θ i map_mse_rel dla 2 enkoderów × 3 α (α=0 z EXP-004); czy ranking α zależy od pojemności",
+  "alternatives_rejected": [
+    "ViT z α>0: najpierw trzeba poprawić przepis treningu ViT (train-013), inaczej porównanie niemiarodajne",
+    "n=1000: 3× drożej (~13 GPU-h); n=300 to reżim małej liczby danych, gdzie fizyka ma największą szansę",
+    "więcej seedów dla cnn_m: mniej informacyjne niż nowa oś pojemności"
+  ],
+  "status": "proposed"
+}
