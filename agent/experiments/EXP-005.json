@@ -28,10 +28,40 @@
     "pełna trajektoria krok po kroku: wymaga zmiany kodu (zapis historii refine) — jeśli 300 kroków nie wystarczy",
     "większy lr: ryzyko niestabilności, train-005 dotyczył N=2"
   ],
-  "status": "running",
+  "status": "completed",
   "job_ids": {
     "eval_a0": 224185,
-    "eval_a1": 224186
+    "eval_a1": 224186,
+    "summary_cancelled": 224201
   },
-  "code_commit": "7f84be2"
+  "code_commit": "7f84be2",
+  "verdict": "inconclusive",
+  "verdict_note": "rozdzielony: α=0 potwierdzone (zbieżność 2.3e-15), α=1 obalone (2.1×)",
+  "cost_gpu_h_actual": 1.34,
+  "reflection": "agent/reflections/EXP-005.json",
+  "human_review": "werdykt zaakceptowany 2026-12-28",
+  "results": {
+    "N3_cnn_m_a0_n1000_s0": {
+      "test": [
+        0.00128,
+        2.31e-15
+      ],
+      "ood": [
+        0.0303,
+        0.000131
+      ]
+    },
+    "N3_cnn_m_a1_n1000_s0": {
+      "test": [
+        0.00549,
+        0.000206
+      ],
+      "ood": [
+        0.0528,
+        0.00429
+      ],
+      "test_100steps": 0.000439
+    },
+    "_format": "[przed, po 300 krokach], 10 map"
+  }
 }

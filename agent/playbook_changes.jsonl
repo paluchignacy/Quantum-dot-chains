@@ -30,3 +30,11 @@
 {"date": "2026-12-28", "source": "EXP-004", "op": "tag", "id": "exp-003"}
 {"date": "2026-12-28", "source": "EXP-004", "op": "tag", "id": "exp-002"}
 {"date": "2026-12-28", "source": "EXP-004", "op": "tag", "id": "infra-001"}
+{"date": "2026-12-28", "source": "EXP-005", "op": "update", "id": "phys-001"}
+{"date": "2026-12-28", "source": "EXP-005", "op": "add", "id": "train-014"}
+{"date": "2026-12-28", "source": "EXP-005", "op": "update", "id": "train-004"}
+{"date": "2026-12-28", "source": "EXP-005", "op": "update", "id": "infra-001"}
+{"date": "2026-12-28", "source": "EXP-005", "op": "tag", "id": "train-004"}
+{"date": "2026-12-28", "source": "EXP-005", "op": "tag", "id": "phys-001"}
+{"date": "2026-12-28", "source": "EXP-005", "op": "tag", "id": "phys-005"}
+{"date": "2026-12-28", "source": "EXP-005", "op": "tag", "id": "infra-001"}
